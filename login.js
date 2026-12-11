@@ -1,6 +1,22 @@
+// ==================== login.js (APP MOBILE) ====================
+
 let usuarioTemporario = null;
 let listaFiliais = [];
 let tentativasFalhas = 0;
+
+function alertaLogin(titulo, texto, icone = 'warning') {
+    if (typeof Swal !== 'undefined') {
+        return Swal.fire({
+            title: titulo,
+            text: texto,
+            icon: icone,
+            background: '#1e293b',
+            color: '#fff',
+            confirmButtonColor: '#10b981'
+        });
+    }
+    alert(`${titulo}\n${texto}`);
+}
 
 async function hashPassword(password) {
     const msgBuffer = new TextEncoder().encode(password);
@@ -14,7 +30,7 @@ function gerarCaptcha() {
     const num2 = Math.floor(Math.random() * 10) + 1;
     const inputCaptcha = document.getElementById('loginCaptcha');
     inputCaptcha.placeholder = `Segurança: Quanto é ${num1} + ${num2}?`;
-    inputCaptcha.value = ''; 
+    inputCaptcha.value = '';
     inputCaptcha.required = true;
     document.getElementById('captchaResult').value = num1 + num2;
     document.getElementById('captchaContainer').style.display = 'block';
@@ -35,13 +51,13 @@ async function carregarFiliaisDoBanco() {
     try {
         if (typeof db.getFiliais === 'function') {
             listaFiliais = await db.getFiliais();
-        } else if (window.supabaseClient) { 
+        } else if (window.supabaseClient) {
             const { data } = await window.supabaseClient.from('filiais').select('*').eq('status', 'Ativa').order('nome', { ascending: true });
             listaFiliais = data || [];
         }
-        
+
         select.innerHTML = '<option value="" disabled selected>Selecione a Base/Filial...</option>';
-        
+
         listaFiliais.forEach(filial => {
             const option = document.createElement('option');
             option.value = filial.id;
@@ -56,9 +72,14 @@ async function carregarFiliaisDoBanco() {
         optionGlobal.style.color = '#ffffff';
         select.appendChild(optionGlobal);
 
+        // Restaura a última filial utilizada no aparelho para agilizar o login
+        const ultimaFilial = localStorage.getItem('ccol_ultima_filial');
+        if (ultimaFilial && Array.from(select.options).some(o => String(o.value) === String(ultimaFilial))) {
+            select.value = ultimaFilial;
+        }
     } catch (e) {
         console.error(e);
-        select.innerHTML = '<option value="" disabled selected>⚠️ Erro ao carregar filiais</option>';
+        select.innerHTML = '<option value="" disabled selected>Erro ao carregar filiais (verifique internet)</option>';
     }
 }
 
@@ -69,14 +90,14 @@ window.realizarLogin = async function(event) {
     const passStr = document.getElementById('loginPass').value;
     const btn = document.getElementById('btnLogin');
 
-    if (!filialId) { alert('Por favor, selecione uma filial válida.'); return; }
-    if(!userStr || !passStr) { alert('Preencha seu usuário e senha.'); return; }
+    if (!filialId) { alertaLogin('Atenção', 'Por favor, selecione uma filial válida.', 'warning'); return; }
+    if (!userStr || !passStr) { alertaLogin('Atenção', 'Preencha seu usuário e senha.', 'warning'); return; }
 
     if (tentativasFalhas >= 2) {
         const inputCaptcha = document.getElementById('loginCaptcha').value;
         const expected = document.getElementById('captchaResult').value;
         if (inputCaptcha !== expected) {
-            alert('Resposta de segurança incorreta. Tente novamente.');
+            alertaLogin('Verificação', 'Resposta de segurança incorreta. Tente novamente.', 'warning');
             gerarCaptcha();
             return;
         }
@@ -104,17 +125,16 @@ window.realizarLogin = async function(event) {
             if (!dbUser || (dbUser.senha_hash !== hashedPass && dbUser.senha_hash !== passStr)) {
                 tentativasFalhas++;
                 if (tentativasFalhas >= 2) gerarCaptcha();
-                alert('Usuário ou senha incorretos.');
+                alertaLogin('Acesso Negado', 'Usuário ou senha incorretos.', 'error');
                 btn.innerHTML = prevText;
                 btn.disabled = false;
                 return;
             }
-            
+
             if (!dbUser.auth_id && !dbUser.primeiro_acesso) {
-                console.log("Migrando usuário antigo para autenticação segura...");
                 const { data: signUpData, error: signUpError } = await window.supabaseClient.auth.signUp({
                     email: emailFantasma,
-                    password: passStr 
+                    password: passStr
                 });
                 if (signUpError) {
                     console.error("ERRO NO SUPABASE AUTH (signUp):", signUpError);
@@ -128,7 +148,7 @@ window.realizarLogin = async function(event) {
         } else {
             authIdSeguro = authData.user.id;
             dbUser = await db.getUsuarioByUsername(userStr);
-            
+
             if (dbUser && !dbUser.auth_id) {
                 await window.supabaseClient.from('usuarios')
                     .update({ auth_id: authIdSeguro })
@@ -141,7 +161,6 @@ window.realizarLogin = async function(event) {
             const isGlobalAdmin = (dbUser.role === 'SuperAdmin' || dbUser.filial_id === null);
             const filialIdComparacao = (filialId === 'CENTRAL') ? null : parseInt(filialId, 10);
 
-            // Busca filiais adicionais liberadas para este usuário (por ID ou Username)
             let filiaisExtrasLiberadas = [];
             try {
                 if (typeof db !== 'undefined' && typeof db.getPermissoesDB === 'function') {
@@ -164,13 +183,17 @@ window.realizarLogin = async function(event) {
             );
 
             if (!temAcessoFilialSelecionada) {
-                alert('Acesso Negado! Seu usuário não tem permissão para a filial selecionada.');
+                alertaLogin('Acesso Negado', 'Seu usuário não tem permissão para a filial selecionada.', 'error');
                 await window.supabaseClient.auth.signOut();
-                btn.innerHTML = prevText; btn.disabled = false; return;
+                btn.innerHTML = prevText;
+                btn.disabled = false;
+                return;
             }
 
+            localStorage.setItem('ccol_ultima_filial', String(filialId));
+
             let nomeFilialFinal = "Base Geral";
-            let filialIdFinal = filialIdComparacao; 
+            let filialIdFinal = filialIdComparacao;
 
             if (filialId === 'CENTRAL') {
                 nomeFilialFinal = "ADMINISTRADOR";
@@ -187,7 +210,7 @@ window.realizarLogin = async function(event) {
             const sessaoData = {
                 id: dbUser.id,
                 username: dbUser.username,
-                role: dbUser.role || 'Operacional', 
+                role: dbUser.role || 'Operacional',
                 cargo_id: dbUser.cargo_id || null,
                 filial_id: filialIdFinal,
                 filial_base_id: dbUser.filial_id,
@@ -201,6 +224,8 @@ window.realizarLogin = async function(event) {
                 usuarioTemporario = sessaoData;
                 document.getElementById('section-login').style.display = 'none';
                 document.getElementById('section-primeiro-acesso').style.display = 'block';
+                btn.innerHTML = prevText;
+                btn.disabled = false;
             } else {
                 localStorage.setItem('ccol_user_session', JSON.stringify(sessaoData));
                 window.location.href = 'index.html';
@@ -208,26 +233,25 @@ window.realizarLogin = async function(event) {
         } else {
             tentativasFalhas++;
             if (tentativasFalhas >= 2) gerarCaptcha();
-            alert('Perfil não encontrado no banco de dados da operação.');
+            alertaLogin('Perfil não encontrado', 'Perfil não encontrado no banco de dados da operação.', 'error');
             btn.innerHTML = prevText;
             btn.disabled = false;
         }
-
-    } catch(e) {
+    } catch (e) {
         console.error("Erro geral no login: ", e);
-        alert('Erro ao conectar com o banco de dados.');
+        alertaLogin('Erro de Conexão', 'Não foi possível conectar com o servidor. Verifique sua internet.', 'error');
         btn.innerHTML = prevText;
         btn.disabled = false;
     }
-}
+};
 
 window.salvarNovaSenha = async function() {
     const p1 = document.getElementById('newPass1').value;
     const p2 = document.getElementById('newPass2').value;
     const btn = document.getElementById('btnSalvarSenha');
-    
-    if(p1.length < 5) { alert('A nova senha deve ter no mínimo 5 caracteres.'); return; }
-    if(p1 !== p2) { alert('As senhas digitadas não coincidem.'); return; }
+
+    if (p1.length < 5) { alertaLogin('Senha curta', 'A nova senha deve ter no mínimo 5 caracteres.', 'warning'); return; }
+    if (p1 !== p2) { alertaLogin('Senhas diferentes', 'As senhas digitadas não coincidem.', 'warning'); return; }
 
     btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Criando credencial segura...';
     btn.disabled = true;
@@ -243,7 +267,7 @@ window.salvarNovaSenha = async function() {
             });
             if (signUpError) {
                 console.error("Erro ao registrar no Supabase Auth:", signUpError);
-                alert("Erro de segurança ao gerar sua credencial. Verifique as permissões de confirmação de e-mail no painel.");
+                alertaLogin('Erro de Segurança', 'Não foi possível gerar sua credencial. Contate o administrador.', 'error');
                 btn.innerHTML = 'Salvar e Acessar';
                 btn.disabled = false;
                 return;
@@ -254,13 +278,13 @@ window.salvarNovaSenha = async function() {
         }
 
         const hashedNewPass = await hashPassword(p1);
-        
+
         const { error: dbError } = await window.supabaseClient.from('usuarios')
-            .update({ 
-                senha_hash: hashedNewPass, 
-                primeiro_acesso: false, 
-                auth_id: authIdSeguro 
-             })
+            .update({
+                senha_hash: hashedNewPass,
+                primeiro_acesso: false,
+                auth_id: authIdSeguro
+            })
             .eq('id', usuarioTemporario.id);
 
         if (dbError) throw dbError;
@@ -269,11 +293,10 @@ window.salvarNovaSenha = async function() {
         usuarioTemporario.auth_id = authIdSeguro;
         localStorage.setItem('ccol_user_session', JSON.stringify(usuarioTemporario));
         window.location.href = 'index.html';
-
-    } catch(e) {
+    } catch (e) {
         console.error("Erro fatal ao salvar senha:", e);
-        alert('Falha na comunicação com o servidor.');
+        alertaLogin('Erro de Comunicação', 'Falha na comunicação com o servidor.', 'error');
         btn.innerHTML = 'Salvar e Acessar';
         btn.disabled = false;
     }
-}
+};

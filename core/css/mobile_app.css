@@ -1,0 +1,270 @@
+/* ==================== core/css/mobile_app.css ==================== */
+/* Interface Nativa Mobile para Aplicativo Android (Capacitor)       */
+
+:root {
+    --app-bg: #0f172a;
+    --app-surface: #1e293b;
+    --app-border: #334155;
+    --app-primary: #3b82f6;
+    --app-accent: #10b981;
+    --app-text: #f8fafc;
+    --app-muted: #94a3b8;
+}
+
+* {
+    -webkit-tap-highlight-color: transparent;
+    box-sizing: border-box;
+}
+
+html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background-color: var(--app-bg) !important;
+    color: var(--app-text);
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    overscroll-behavior: none;
+}
+
+/* Container Principal em Tela Cheia (App Shell) */
+#appLayout.app-layout {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    height: 100dvh;
+    height: 100vh;
+    overflow: hidden;
+    background: var(--app-bg);
+}
+
+@supports (height: 100dvh) {
+    #appLayout.app-layout {
+        height: 100dvh;
+    }
+}
+
+/* ==================== TOPO NATIVO DO APP ==================== */
+.mobile-app-header {
+    flex-shrink: 0;
+    background: linear-gradient(180deg, #1e293b 0%, #0f172a 100%);
+    border-bottom: 1px solid var(--app-border);
+    padding: calc(10px + env(safe-area-inset-top, 0px)) 14px 10px 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    z-index: 100;
+    user-select: none;
+}
+
+.mobile-header-brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    flex: 1;
+}
+
+.mobile-header-logo {
+    width: 36px;
+    height: 36px;
+    object-fit: contain;
+    border-radius: 8px;
+    flex-shrink: 0;
+}
+
+.mobile-header-titles {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.mobile-header-titles h1 {
+    margin: 0;
+    font-size: 1.05rem;
+    font-weight: 800;
+    color: #fff;
+    line-height: 1.2;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.mobile-header-titles .branch-selector-wrapper {
+    font-size: 0.75rem;
+    color: #38bdf8;
+    font-weight: 600;
+    margin-top: 2px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.mobile-header-titles .branch-selector-wrapper select {
+    max-width: 190px !important;
+    font-size: 0.72rem !important;
+    padding: 3px 6px !important;
+    margin-top: 2px !important;
+}
+
+.mobile-header-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+}
+
+.mobile-user-pill {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    background: rgba(30, 41, 59, 0.9);
+    border: 1px solid var(--app-border);
+    border-radius: 999px;
+    padding: 5px 10px;
+    max-width: 140px;
+}
+
+.mobile-user-pill strong {
+    font-size: 0.75rem;
+    color: #e2e8f0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.mobile-btn-logout {
+    width: 38px;
+    height: 38px;
+    border-radius: 10px;
+    border: 1px solid rgba(239, 68, 68, 0.4);
+    background: rgba(239, 68, 68, 0.12);
+    color: #f87171;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1rem;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: transform 0.15s, background 0.15s;
+}
+
+.mobile-btn-logout:active {
+    transform: scale(0.92);
+    background: #ef4444;
+    color: #fff;
+}
+
+/* ==================== BANNER OFFLINE ==================== */
+.mobile-offline-banner {
+    flex-shrink: 0;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    background: #dc2626;
+    color: #fff;
+    font-size: 0.82rem;
+    font-weight: 700;
+    padding: 7px 12px;
+    text-align: center;
+    z-index: 95;
+}
+
+.mobile-offline-banner.visivel {
+    display: flex;
+}
+
+/* ==================== CONTEÚDO PRINCIPAL ROLÁVEL ==================== */
+#conteudo-principal.main-content {
+    flex: 1;
+    overflow-y: auto;
+    overflow-x: hidden;
+    -webkit-overflow-scrolling: touch;
+    padding: 12px 12px 24px 12px !important;
+    margin: 0 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    min-height: 0;
+}
+
+/* ==================== BARRA INFERIOR FIXA (BOTTOM NAV) ==================== */
+.mobile-bottom-nav {
+    flex-shrink: 0;
+    background: #1e293b;
+    border-top: 1px solid var(--app-border);
+    padding: 6px 10px calc(8px + env(safe-area-inset-bottom, 0px)) 10px;
+    display: flex;
+    align-items: stretch;
+    justify-content: space-around;
+    gap: 8px;
+    z-index: 100;
+    box-shadow: 0 -6px 20px rgba(0, 0, 0, 0.35);
+    user-select: none;
+}
+
+.bottom-nav-btn {
+    flex: 1;
+    background: transparent;
+    border: none;
+    border-radius: 12px;
+    padding: 8px 6px;
+    color: var(--app-muted);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    position: relative;
+}
+
+.bottom-nav-btn i {
+    font-size: 1.3rem;
+    transition: transform 0.2s ease;
+}
+
+.bottom-nav-btn span {
+    font-size: 0.76rem;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+}
+
+.bottom-nav-btn:active {
+    transform: scale(0.95);
+    background: rgba(255, 255, 255, 0.05);
+}
+
+.bottom-nav-btn.active {
+    color: #60a5fa;
+    background: rgba(59, 130, 246, 0.14);
+}
+
+.bottom-nav-btn.active i {
+    transform: translateY(-1px);
+    color: #3b82f6;
+}
+
+.bottom-nav-btn.active::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 25%;
+    right: 25%;
+    height: 3px;
+    border-radius: 0 0 4px 4px;
+    background: #3b82f6;
+}
+
+/* Ajustes para telas muito pequenas (celulares compactos) */
+@media (max-width: 420px) {
+    .mobile-user-pill {
+        display: none;
+    }
+    .mobile-header-titles h1 {
+        font-size: 0.96rem;
+    }
+}

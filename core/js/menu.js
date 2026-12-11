@@ -1,22 +1,20 @@
-// ==================== core/js/menu.js (VERSÃO APK MANUTENÇÃO) ====================
+// ==================== core/js/menu.js (APP MOBILE - APENAS SERVIÇOS) ====================
 
 window.MAPA_MENUS = [
-    { id: 'os', label: 'Ordem de Serviço', setor: 'Manutenção', icon: 'fas fa-clipboard-list' },
-    { id: 'servicos', label: 'Serviços', setor: 'Manutenção', icon: 'fas fa-toolbox' }
+    { id: 'servicos', label: 'Serviços', tituloTopo: 'Serviços (Oficina)', setor: 'Manutenção', icon: 'fas fa-toolbox' }
 ];
 
 const pageCache = {};
 
 const ROTAS = {
-    'os': 'modules/manutencao/ordem_servico/os.html',
     'servicos': 'modules/manutencao/servicos/servicos.html'
 };
 
-const VERSAO_SISTEMA = "1.0.0-apk";
+const VERSAO_SISTEMA = "1.0.1-apk";
 
 window.renderizarMenu = async function() {
-    const container = document.getElementById('menu-container');
-    if (!container) return;
+    const bottomNav = document.getElementById('bottom-nav');
+    if (!bottomNav) return;
 
     let permissoesAtuais = {};
     if (typeof db !== 'undefined' && typeof db.getPermissoesDB === 'function') {
@@ -49,45 +47,56 @@ window.renderizarMenu = async function() {
     );
     const isAdmin = isGlobalAdmin || userRole === 'Admin';
 
-    // Filtra apenas os menus permitidos dentre os 2 disponíveis no app
     const menusLiberados = window.MAPA_MENUS.filter(menu => isAdmin || meusMenus.includes(menu.id));
 
-    let navHtml = '<nav class="main-nav" style="display: flex; gap: 10px; flex-wrap: wrap;">';
-    menusLiberados.forEach(menu => {
-        navHtml += `
-            <button class="nav-item" data-menu-id="${menu.id}" onclick="navegarPara('${menu.id}', this)" style="display: inline-flex; align-items: center; gap: 8px; padding: 12px 18px; font-weight: 700;">
-                <i class="${menu.icon}"></i> ${menu.label}
-            </button>
-        `;
-    });
-    navHtml += '</nav>';
-    container.innerHTML = navHtml;
-
-    // Abre automaticamente a primeira tela liberada para o usuário
-    if (menusLiberados.length > 0) {
-        const primeiroMenu = menusLiberados[0];
-        const primeiroBtn = container.querySelector(`[data-menu-id="${primeiroMenu.id}"]`);
-        window.navegarPara(primeiroMenu.id, primeiroBtn);
-    } else {
+    if (menusLiberados.length === 0) {
+        bottomNav.style.display = 'none';
         const mainContent = document.getElementById('conteudo-principal');
         if (mainContent) {
             mainContent.innerHTML = `
-                <div style="display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 60vh; text-align: center; padding: 24px;">
+                <div style="display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 65vh; text-align: center; padding: 24px;">
                     <i class="fas fa-lock" style="font-size: 3rem; color: #f59e0b; margin-bottom: 16px;"></i>
-                    <h2 style="color: #f8fafc; font-size: 1.4rem; margin-bottom: 8px;">Sem permissão de acesso</h2>
-                    <p style="color: #94a3b8; max-width: 400px;">Seu usuário não possui permissão para acessar Ordem de Serviço ou Serviços. Solicite liberação ao administrador.</p>
+                    <h2 style="color: #f8fafc; font-size: 1.35rem; font-weight: 800; margin-bottom: 8px;">Sem permissão de acesso</h2>
+                    <p style="color: #94a3b8; max-width: 360px; line-height: 1.5;">
+                        Seu usuário não possui liberação para o módulo de Serviços. Solicite acesso ao administrador.
+                    </p>
                 </div>
             `;
         }
+        return;
     }
+
+    // Oculta a barra inferior quando existe apenas 1 menu, liberando mais área na tela
+    if (menusLiberados.length <= 1) {
+        bottomNav.style.display = 'none';
+        bottomNav.innerHTML = '';
+    } else {
+        bottomNav.style.display = 'flex';
+        bottomNav.innerHTML = menusLiberados.map(menu => `
+            <button type="button" class="bottom-nav-btn" data-menu-id="${menu.id}" onclick="navegarPara('${menu.id}', this)">
+                <i class="${menu.icon}"></i>
+                <span>${menu.label}</span>
+            </button>
+        `).join('');
+    }
+
+    const primeiroMenu = menusLiberados[0];
+    const primeiroBtn = bottomNav.querySelector(`[data-menu-id="${primeiroMenu.id}"]`);
+    window.navegarPara(primeiroMenu.id, primeiroBtn);
 };
 
 window.navegarPara = async function(pagina, elementoClicado) {
     if (!ROTAS[pagina]) return;
 
+    document.querySelectorAll('.bottom-nav-btn').forEach(el => el.classList.remove('active'));
     if (elementoClicado) {
-        document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
         elementoClicado.classList.add('active');
+    }
+
+    const menuInfo = window.MAPA_MENUS.find(m => m.id === pagina);
+    const tituloEl = document.getElementById('appHeaderTitle');
+    if (tituloEl && menuInfo) {
+        tituloEl.innerText = menuInfo.tituloTopo || menuInfo.label;
     }
 
     const mainContent = document.getElementById('conteudo-principal');
@@ -95,26 +104,30 @@ window.navegarPara = async function(pagina, elementoClicado) {
 
     try {
         if (!pageCache[pagina]) {
-            mainContent.innerHTML = '<div style="padding: 30px; text-align: center; color: #fff;"><i class="fas fa-spinner fa-spin"></i> Carregando...</div>';
+            mainContent.innerHTML = `
+                <div style="display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 55vh; color: #94a3b8; gap: 12px;">
+                    <i class="fas fa-circle-notch fa-spin fa-2x" style="color: #3b82f6;"></i>
+                    <span style="font-weight: 600;">Carregando ${menuInfo ? menuInfo.label : ''}...</span>
+                </div>
+            `;
             const response = await fetch(`${ROTAS[pagina]}?v=${VERSAO_SISTEMA}`);
             if (!response.ok) throw new Error('Página não encontrada: ' + ROTAS[pagina]);
             pageCache[pagina] = await response.text();
         }
 
         mainContent.innerHTML = pageCache[pagina];
+        mainContent.scrollTop = 0;
 
-        if (pagina === 'os' && typeof window.alternarTelaOS === 'function') {
-            window.alternarTelaOS('lista');
-        }
         if (pagina === 'servicos' && typeof window.renderizarTelaServicos === 'function') {
             window.renderizarTelaServicos();
         }
     } catch (error) {
         console.error('Erro ao carregar página:', error);
         mainContent.innerHTML = `
-            <div style="padding: 20px; text-align: center; color: #ef4444;">
-                <h3>Erro de Navegação</h3>
-                <p>${error.message}</p>
+            <div style="padding: 24px; text-align: center; color: #f87171;">
+                <i class="fas fa-exclamation-triangle fa-2x" style="margin-bottom: 10px;"></i>
+                <h3 style="margin: 0 0 8px 0;">Erro ao carregar módulo</h3>
+                <p style="color: #94a3b8; font-size: 0.9rem;">${error.message}</p>
             </div>
         `;
     }
