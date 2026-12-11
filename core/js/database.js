@@ -1,0 +1,750 @@
+// Configuração do Supabase
+const supabaseUrl = 'https://eufqcuyzfvomnoaplhgj.supabase.co';
+const supabaseKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImV1ZnFjdXl6ZnZvbW5vYXBsaGdqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODMzOTA2NzMsImV4cCI6MjA5ODk2NjY3M30.VyJkfzTIru5GS0bkQowWHUGoglBGipTRcXGDCTH8jxk';
+const supabaseClient = window.supabase.createClient(supabaseUrl, supabaseKey);
+window.supabaseClient = supabaseClient;
+
+// ================= LÓGICA SAAS (MULTI-FILIAL) =================
+function aplicarFiltroFilial(query) {
+    if (!window.currentUser) return query; 
+    
+    if (window.currentUser.filial_id === null && (window.currentUser.role === 'SuperAdmin' || window.currentUser.role === 'Admin')) {
+        return query; 
+    }
+    
+    if (window.currentUser.filial_id === undefined || window.currentUser.filial_id === null) {
+        return query.is('filial_id', null); 
+    }
+    
+    return query.eq('filial_id', window.currentUser.filial_id);
+}
+
+function injetarFilial(obj) {
+    if (!window.currentUser) return obj; 
+    if (obj.filial_id !== undefined) return obj; 
+    if (window.currentUser.filial_id === null) return obj; 
+    return { ...obj, filial_id: window.currentUser.filial_id };
+}
+
+window.aplicarFiltroFilial = aplicarFiltroFilial;
+window.injetarFilial = injetarFilial;
+// ===============================================================
+
+const db = {
+    // --- GESTÃO DE FILIAIS ---
+    async getFiliais() {
+        try {
+            const { data, error } = await supabaseClient.from('filiais').select('*').eq('status', 'Ativa').order('nome', { ascending: true });
+            if (error) throw error;
+            return data || [];
+        } catch(e) { console.error("Erro getFiliais:", e); return []; }
+    },
+    async getTodasFiliaisAdmin() {
+        try {
+            const { data, error } = await supabaseClient.from('filiais').select('*').order('nome', { ascending: true });
+            if (error) throw error;
+            return data || [];
+        } catch(e) { console.error("Erro getTodasFiliaisAdmin:", e); return []; }
+    },
+    async addFilial(filial) {
+        await supabaseClient.from('filiais').insert([filial]);
+    },
+    async updateFilialStatus(id, status) {
+        await supabaseClient.from('filiais').update({ status }).eq('id', id);
+    },
+    async updateFilialDados(id, dados) {
+        await supabaseClient.from('filiais').update(dados).eq('id', id);
+    },
+
+    // --- LOGIN E USUÁRIOS ---
+    async getUsuarioByUsername(username) {
+        try {
+            const { data, error } = await supabaseClient.from('usuarios').select('*, filiais(nome)').eq('username', username).maybeSingle();
+            if (error) throw error;
+            return data;
+        } catch(e) { console.error("Erro getUsuarioByUsername:", e); return null; }
+    },
+    async updateUsuarioSenha(id, senha_hash) {
+        await supabaseClient.from('usuarios').update({ senha_hash: senha_hash, primeiro_acesso: false }).eq('id', id);
+    },
+    async getUsuarios(filialId = 'TODAS') {
+        try {
+            let query = supabaseClient.from('usuarios').select('*, filiais(nome)').order('id', { ascending: true });
+            if (window.currentUser && ['SuperAdmin', 'Admin'].includes(window.currentUser.role)) {
+                if (filialId && filialId !== 'TODAS') {
+                    if (filialId === null || filialId === 'NULL' || filialId === 'CENTRAL') query = query.is('filial_id', null);
+                    else query = query.eq('filial_id', filialId);
+                }
+            } else {
+                query = aplicarFiltroFilial(query);
+            }
+            const { data, error } = await query;
+            if (error) throw error;
+            return data || [];
+        } catch(e) { console.error("Erro getUsuarios:", e); return []; }
+    },
+    async addUsuario(usuario) {
+        await supabaseClient.from('usuarios').insert([injetarFilial(usuario)]);
+    },
+    async updateUsuarioSenhaEReset(id, senha_hash) {
+        await supabaseClient.from('usuarios').update({ senha_hash: senha_hash, primeiro_acesso: true }).eq('id', id);
+    },
+    async deleteUsuario(id) {
+        await supabaseClient.from('usuarios').delete().eq('id', id);
+    },
+    async updateUsuarioStatus(id, status) {
+        await supabaseClient.from('usuarios').update({ status: status }).eq('id', id);
+    },
+
+    // --- LOGS DE SEGURANÇA E AUDITORIA ---
+    async getLogs() {
+        try {
+            const query = supabaseClient.from('logs_exclusao')
+                .select('id, data_hora, usuario, acao, detalhes, severidade, ip_address, filial_id')
+                .order('data_hora', { ascending: false })
+                .limit(50);
+            const { data, error } = await aplicarFiltroFilial(query);
+            if(error) throw error;
+            return data || [];
+        } catch(e) { console.error("Erro getLogs:", e); return []; }
+    },
+    async getLogsPaginados(page = 1, limit = 30, filtros = {}) {
+        try {
+            const start = (page - 1) * limit;
+            const end = start + limit - 1;
+
+            let query = supabaseClient.from('logs_exclusao')
+                .select('id, data_hora, usuario, acao, detalhes, severidade, ip_address, tabela_afetada, registro_id, filial_id, filiais(nome)', { count: 'exact' })
+                .order('data_hora', { ascending: false })
+                .range(start, end);
+            
+            const filialId = filtros.filialId || 'TODAS';
+            if (window.currentUser && ['SuperAdmin', 'Admin'].includes(window.currentUser.role)) {
+                if (filialId !== 'TODAS') {
+                    if (filialId === null || filialId === 'NULL') query = query.is('filial_id', null);
+                    else query = query.eq('filial_id', filialId);
+                }
+            } else {
+                query = aplicarFiltroFilial(query);
+            }
+
+            if (filtros.modulo && filtros.modulo !== 'TODOS') {
+                let chaves = '';
+                switch(filtros.modulo) {
+                    case 'Logistica': chaves = 'acao.ilike.%motorista%,acao.ilike.%conjunto%,acao.ilike.%escala%,acao.ilike.%frota%,acao.ilike.%documento%,acao.ilike.%recado%,detalhes.ilike.%motorista%,detalhes.ilike.%escala%'; break;
+                    case 'Manutencao': chaves = 'acao.ilike.%os%,acao.ilike.%ordem%,acao.ilike.%serviço%,acao.ilike.%peça%,acao.ilike.%almoxarifado%,detalhes.ilike.%os%,detalhes.ilike.%ordem%'; break;
+                    case 'Indicadores': chaves = 'acao.ilike.%indicador%,acao.ilike.%relatório%,detalhes.ilike.%painel%'; break;
+                    case 'Configuracoes': chaves = 'acao.ilike.%usuário%,acao.ilike.%filial%,acao.ilike.%permiss%,detalhes.ilike.%usuário%'; break;
+                }
+                if (chaves !== '') query = query.or(chaves);
+            }
+
+            if (filtros.usuario && filtros.usuario !== 'TODOS') query = query.eq('usuario', filtros.usuario);
+            if (filtros.dataInicio) query = query.gte('data_hora', `${filtros.dataInicio}T00:00:00`);
+            if (filtros.dataFim) query = query.lte('data_hora', `${filtros.dataFim}T23:59:59`);
+            
+            const { data, count, error } = await query;
+            if (error) throw error;
+            return { data: data || [], total: count || 0 };
+        } catch(e) { console.error("Erro getLogsPaginados:", e); return { data: [], total: 0 }; }
+    },
+    async addLog(acao, detalhes) {
+        try {
+            if (!window.currentUser) return;
+            await supabaseClient.from('logs_exclusao').insert([injetarFilial({ usuario: window.currentUser.username, acao, detalhes })]);
+        } catch(e) { console.error("Erro addLog", e); }
+    },
+
+    // --- CONJUNTOS / TRINCAS ---
+    async getConjuntos() {
+        try {
+            const query = supabaseClient.from('conjuntos').select('*').order('id', { ascending: true });
+            const { data, error } = await aplicarFiltroFilial(query);
+            if(error) throw error;
+            return data || [];
+        } catch(e) { console.error("Erro getConjuntos:", e); return []; }
+    },
+    async addConjunto(conjunto) {
+        await supabaseClient.from('conjuntos').insert([injetarFilial(conjunto)]);
+    },
+    async deleteConjunto(id) {
+        await supabaseClient.from('conjuntos').delete().eq('id', id);
+    },
+    async updateConjunto(id, caminhoes) {
+        await supabaseClient.from('conjuntos').update({ caminhoes }).eq('id', id);
+    },
+
+    // --- MOTORISTAS / COLABORADORES DA ALOCAÇÃO ---
+    async getMotoristas() {
+        try {
+            const query = supabaseClient.from('rh_colaboradores')
+                .select('*')
+                .ilike('funcao', '%MOTORISTA%')
+                .ilike('funcao', '%TRITREM%')
+                .neq('status', 'Inativo')
+                .neq('status', 'Desligado');
+                
+            const { data, error } = await aplicarFiltroFilial(query);
+            if(error) throw error;
+            return data || [];
+        } catch(e) { console.error("Erro getMotoristas:", e); return []; }
+    },
+    async addMotorista(motorista) {
+        await supabaseClient.from('rh_colaboradores').insert([injetarFilial(motorista)]);
+    },
+    async updateMotorista(id, updates) {
+        Object.keys(updates).forEach(k => updates[k] === undefined && delete updates[k]);
+        await supabaseClient.from('rh_colaboradores').update(updates).eq('id', String(id)).select();
+    },
+    async deleteMotorista(id) {
+        await supabaseClient.from('rh_colaboradores').delete().eq('id', String(id));
+    },
+
+    // --- EXCEÇÕES DA ESCALA ---
+    async getEscalas() {
+        try {
+            const query = supabaseClient.from('escalas').select('*');
+            const { data, error } = await aplicarFiltroFilial(query);
+            if(error) throw error;
+            return data || [];
+        } catch(e) { console.error("Erro getEscalas:", e); return []; }
+    },
+    async upsertEscala(escala) {
+        await supabaseClient.from('escalas').upsert([injetarFilial(escala)]);
+    },
+    async deleteEscalaDia(id) {
+        await supabaseClient.from('escalas').delete().eq('id', id);
+    },
+    async deleteEscalasPorMotorista(motorista_id) {
+        await supabaseClient.from('escalas').delete().eq('motorista_id', String(motorista_id));
+    },
+    async limparApenasEscalas() {
+        const query = supabaseClient.from('escalas').delete().neq('id', '0');
+        await aplicarFiltroFilial(query);
+    },
+
+    // --- PERMISSÕES DE ACESSO ---
+    async getPermissoesDB() {
+        try {
+            const { data, error } = await supabaseClient.from('permissoes_perfis').select('*');
+            if (error || !data) return {};
+            const permissoesObj = {};
+            data.forEach(item => { permissoesObj[item.perfil] = item.menus; });
+            return permissoesObj;
+        } catch(e) { console.error("Erro getPermissoesDB:", e); return {}; }
+    },
+    async updatePermissoesDB(perfil, menus) {
+        await supabaseClient.from('permissoes_perfis').upsert([{ perfil: perfil, menus: menus }]);
+    },
+
+    // --- ALMOXARIFADO E DOCUMENTOS ---
+    async getPecas() {
+        try {
+            const query = supabaseClient.from('almoxarifado_pecas').select('*').order('nome', { ascending: true });
+            const { data, error } = await aplicarFiltroFilial(query);
+            if(error) throw error;
+            return data || [];
+        } catch(e) { console.error("Erro getPecas:", e); return []; }
+    },
+    async upsertPeca(peca) {
+        await supabaseClient.from('almoxarifado_pecas').upsert([injetarFilial(peca)]);
+    },
+    async deletePeca(id) {
+        await supabaseClient.from('almoxarifado_pecas').delete().eq('id', id);
+    },
+    
+    async getMovimentacoesEstoque(limite = 150) {
+        try {
+            const query = supabaseClient.from('almoxarifado_movimentacoes')
+                .select('*')
+                .order('data_movimentacao', { ascending: false })
+                .limit(limite);
+            
+            const { data, error } = await aplicarFiltroFilial(query);
+            if(error) throw error;
+            return data || [];
+        } catch(e) { console.error("Erro getMovimentacoesEstoque:", e); return []; }
+    },
+    async addMovimentacao(movimentacao) {
+        await supabaseClient.from('almoxarifado_movimentacoes').insert([injetarFilial(movimentacao)]);
+        const { data: peca } = await supabaseClient.from('almoxarifado_pecas').select('quantidade').eq('id', movimentacao.peca_id).single();
+        if (peca) {
+            const novaQtd = movimentacao.tipo === 'entrada' ? peca.quantidade + parseFloat(movimentacao.quantidade) : peca.quantidade - parseFloat(movimentacao.quantidade);
+            await supabaseClient.from('almoxarifado_pecas').update({ quantidade: novaQtd }).eq('id', movimentacao.peca_id);
+        }
+    },
+    
+    async processarEntradaLote(itens, nf, fornecedor) {
+        let queryCatalogo = supabaseClient.from('almoxarifado_pecas').select('*');
+        queryCatalogo = aplicarFiltroFilial(queryCatalogo);
+        let { data: pecasBusca } = await queryCatalogo;
+        
+        if (!pecasBusca) pecasBusca = [];
+
+        for (let item of itens) {
+            let valorUnitarioItem = parseFloat(item.valor_unitario) || 0;
+            let qtdItem = parseFloat(item.quantidade) || 0;
+            let validadeItem = item.data_validade ? item.data_validade : null;
+
+            let pecaDB = pecasBusca.find(p => 
+                p.codigo && item.codigo && p.codigo.toUpperCase() === item.codigo.toUpperCase() &&
+                parseFloat(p.preco_medio || 0).toFixed(2) === valorUnitarioItem.toFixed(2)
+            );
+            
+            if (!pecaDB) {
+                pecaDB = pecasBusca.find(p => 
+                    p.nome.toUpperCase() === item.nome.toUpperCase() &&
+                    parseFloat(p.preco_medio || 0).toFixed(2) === valorUnitarioItem.toFixed(2)
+                );
+            }
+
+            let pecaId;
+
+            if (pecaDB) {
+                pecaId = pecaDB.id;
+                const novaQtd = parseFloat(pecaDB.quantidade || 0) + qtdItem;
+                
+                await supabaseClient.from('almoxarifado_pecas').update({
+                    quantidade: novaQtd,
+                    preco_medio: valorUnitarioItem > 0 ? valorUnitarioItem : pecaDB.preco_medio,
+                    data_validade: validadeItem ? validadeItem : pecaDB.data_validade
+                }).eq('id', pecaId);
+                
+                pecaDB.quantidade = novaQtd;
+                if (valorUnitarioItem > 0) pecaDB.preco_medio = valorUnitarioItem;
+                if (validadeItem) pecaDB.data_validade = validadeItem;
+            } else {
+                const novaPeca = injetarFilial({
+                    codigo: item.codigo || '',
+                    nome: item.nome || 'Produto Desconhecido',
+                    unidade: item.unidade || 'UN',
+                    quantidade: qtdItem,
+                    preco_medio: valorUnitarioItem,
+                    estoque_minimo: item.estoque_minimo || 2,
+                    localizacao: 'Entrada NF',
+                    data_validade: validadeItem
+                });
+                
+                const { data: insertData, error } = await supabaseClient
+                    .from('almoxarifado_pecas')
+                    .insert([novaPeca])
+                    .select();
+                    
+                if (error) throw error;
+                if (insertData && insertData.length > 0) {
+                    pecaId = insertData[0].id;
+                    pecasBusca.push(insertData[0]);
+                }
+            }
+
+            if (pecaId) {
+                const mov = injetarFilial({
+                    peca_id: pecaId,
+                    tipo: 'entrada',
+                    quantidade: qtdItem,
+                    valor_unitario: valorUnitarioItem,
+                    nota_fiscal: nf,
+                    fornecedor: fornecedor,
+                    usuario: item.usuario || (window.currentUser ? window.currentUser.username : 'Sistema'),
+                    data_movimentacao: new Date().toISOString()
+                });
+                await supabaseClient.from('almoxarifado_movimentacoes').insert([mov]);
+            }
+        }
+    },
+
+    async getDocumentosFrota(identificadores) {
+        try {
+            const query = supabaseClient.from('documentos_frota').select('*').in('identificador', identificadores);
+            const { data, error } = await aplicarFiltroFilial(query);
+            if(error) throw error;
+            return data || [];
+        } catch(e) { console.error("Erro getDocumentosFrota:", e); return []; }
+    },
+    async uploadArquivoFrota(file, path) {
+        const { data, error } = await supabaseClient.storage.from('documentos_frota').upload(path, file, { upsert: true });
+        if (error) throw error;
+        return supabaseClient.storage.from('documentos_frota').getPublicUrl(path).data.publicUrl;
+    },
+    async addDocumentoFrota(doc) {
+        const queryDel = supabaseClient.from('documentos_frota').delete().eq('identificador', doc.identificador).eq('tipo_documento', doc.tipo_documento);
+        await aplicarFiltroFilial(queryDel);
+        await supabaseClient.from('documentos_frota').insert([injetarFilial(doc)]);
+    },
+    async deleteDocumentoFrota(identificador, tipo_documento, path) {
+        await supabaseClient.storage.from('documentos_frota').remove([path]);
+        const queryDel = supabaseClient.from('documentos_frota').delete().eq('identificador', identificador).eq('tipo_documento', tipo_documento);
+        await aplicarFiltroFilial(queryDel);
+    },
+
+    // --- CONTROLADORES DE TRÁFEGO ---
+    async getControladoresTrafego() {
+        try {
+            const query = supabaseClient.from('controladores_trafego').select('*').eq('status', 'Ativo').order('nome', { ascending: true });
+            const { data, error } = await aplicarFiltroFilial(query);
+            if(error) throw error;
+            return data || [];
+        } catch(e) { console.error("Erro getControladoresTrafego:", e); return []; }
+    },
+    async addControladorTrafego(controlador) {
+        await supabaseClient.from('controladores_trafego').insert([injetarFilial(controlador)]);
+    },
+    async deleteControladorTrafego(id) {
+        await supabaseClient.from('controladores_trafego').update({ status: 'Inativo' }).eq('id', id);
+    },
+
+    // --- TURNOS OPERACIONAIS ---
+    async getTurnosOperacionais() {
+        try {
+            const query = supabaseClient.from('turnos_operacionais').select('*').eq('status', 'Ativo').order('nome', { ascending: true });
+            const { data, error } = await aplicarFiltroFilial(query);
+            if(error) throw error;
+            return data || [];
+        } catch(e) { console.error("Erro getTurnosOperacionais:", e); return []; }
+    },
+    async addTurnoOperacional(turno) {
+        await supabaseClient.from('turnos_operacionais').insert([injetarFilial(turno)]);
+    },
+    async deleteTurnoOperacional(id) {
+        await supabaseClient.from('turnos_operacionais').update({ status: 'Inativo' }).eq('id', id);
+    },
+
+    // --- RH COLABORADORES ---
+    async getColaboradores() {
+        try {
+            const query = supabaseClient.from('rh_colaboradores').select('*').order('nome', { ascending: true });
+            const { data, error } = await aplicarFiltroFilial(query);
+            if(error) throw error;
+            return data || [];
+        } catch(e) { console.error("Erro getColaboradores:", e); return []; }
+    },
+    async addColaborador(colaborador) {
+        await supabaseClient.from('rh_colaboradores').insert([injetarFilial(colaborador)]);
+    },
+    async updateColaborador(id, updates) {
+        await supabaseClient.from('rh_colaboradores').update(updates).eq('id', String(id));
+    },
+    async deleteColaborador(id) {
+        await supabaseClient.from('rh_colaboradores').delete().eq('id', String(id));
+    },
+
+    // --- RH ABSENTEÍSMO ---
+    async getAbsenteismo() {
+        try {
+            const query = supabaseClient.from('rh_absenteismo')
+                .select('*, rh_colaboradores(nome, cod_funcionario)')
+                .order('data_inicio', { ascending: false });
+            
+            const { data, error } = await aplicarFiltroFilial(query);
+            if(error) throw error;
+            return data || [];
+        } catch(e) { console.error("Erro getAbsenteismo:", e); return []; }
+    },
+    async addAbsenteismo(registro) {
+        const { error } = await supabaseClient.from('rh_absenteismo').insert([injetarFilial(registro)]);
+        if (error) throw error;
+    },
+    async deleteAbsenteismo(id) {
+        const { error } = await supabaseClient.from('rh_absenteismo').delete().eq('id', id);
+        if (error) throw error;
+    },
+    
+    // --- RH CONFIGURAÇÕES ---
+    async getRHConfiguracoes() {
+        try {
+            const query = supabaseClient.from('rh_configuracoes').select('*');
+            const { data, error } = await aplicarFiltroFilial(query);
+            if(error) throw error;
+            return { data: data || [] };
+        } catch(e) { console.error("Erro getRHConfiguracoes:", e); return { data: [] }; }
+    },
+    async upsertRHConfiguracoes(dados) {
+        const { error } = await supabaseClient.from('rh_configuracoes').upsert([injetarFilial(dados)]);
+        if (error) throw error;
+    },
+
+    // --- CLASSIFICAÇÕES DE O.S. (GLOBAL — TODAS AS FILIAIS) ---
+    async getClassificacoesOS(incluirInativos = false) {
+        try {
+            let query = supabaseClient.from('os_classificacoes').select('*').order('nome', { ascending: true });
+            if (!incluirInativos) {
+                query = query.eq('status', 'Ativo');
+            }
+            const { data, error } = await query;
+            if(error) throw error;
+            return data || [];
+        } catch(e) { console.error("Erro getClassificacoesOS:", e); return []; }
+    },
+    async addClassificacaoOS(obj) {
+        const { error } = await supabaseClient.from('os_classificacoes').insert([{ ...obj, filial_id: null }]);
+        if(error) throw error;
+    },
+    async updateClassificacaoOS(id, obj) {
+        const { error } = await supabaseClient.from('os_classificacoes').update(obj).eq('id', id);
+        if(error) throw error;
+    },
+    async deleteClassificacaoOS(id) {
+        const { error } = await supabaseClient.from('os_classificacoes').update({ status: 'Inativo' }).eq('id', id);
+        if(error) throw error;
+    },
+
+    // =========================================================
+    // --- GESTÃO DE FROTAS: CADASTROS E DOCUMENTOS (CRLV) ---
+    // =========================================================
+    async getFrotasDocumentos() {
+        try {
+            const query = supabaseClient
+                .from('frotas_documentos')
+                .select('*, filiais(nome)')
+                .order('atualizado_em', { ascending: false });
+            const { data, error } = await aplicarFiltroFilial(query);
+            if (error) throw error;
+            return data || [];
+        } catch (e) {
+            console.error("Erro getFrotasDocumentos:", e);
+            return [];
+        }
+    },
+
+    async getFrotasManutencaoAtivas() {
+        try {
+            const query = supabaseClient
+                .from('frotas_manutencao')
+                .select('id, cavalo, carreta1, carreta2, carreta3, go, frota, numero_frota, filial_id, status, categoria, descricao')
+                .neq('status', 'Inativo');
+            const { data, error } = await aplicarFiltroFilial(query);
+            if (error) throw error;
+            return data || [];
+        } catch (e) {
+            console.error("Erro getFrotasManutencaoAtivas:", e);
+            return [];
+        }
+    },
+
+    async upsertFrotaDocumento(doc) {
+        const payload = injetarFilial({
+            placa: (doc.placa || '').toUpperCase().replace(/[^A-Z0-9]/g, ''),
+            renavam: doc.renavam || null,
+            exercicio: doc.exercicio || null,
+            ano_fabricacao: doc.anoFabricacao || null,
+            ano_modelo: doc.anoModelo || null,
+            numero_crv: doc.numeroCRV || null,
+            marca_modelo: doc.marcaModelo || null,
+            especie_tipo: doc.especieTipo || null,
+            chassi: doc.chassi || null,
+            cor: doc.cor || null,
+            combustivel: doc.combustivel || null,
+            potencia: doc.potencia || null,
+            peso_bruto: doc.pesoBruto || null,
+            proprietario_nome: doc.nome || null,
+            cpf_cnpj: doc.cpfCnpj || null,
+            local_registro: doc.local || null,
+            uf: doc.uf || 'BA',
+            data_emissao: doc.data || null,
+            tipo_veiculo: doc.tipoVeiculo || null,
+            apelido: doc.apelido || null,
+            numero_go: doc.numeroGO || null
+        });
+
+        delete payload.data;
+        delete payload.nome;
+        delete payload.local;
+
+        if (doc.pdf_url !== undefined) payload.pdf_url = doc.pdf_url;
+        if (doc.pdf_path !== undefined) payload.pdf_path = doc.pdf_path;
+
+        const { data, error } = await supabaseClient
+            .from('frotas_documentos')
+            .upsert([payload], { onConflict: 'placa,filial_id' })
+            .select();
+        if (error) throw error;
+        return data;
+    },
+
+    async deleteFrotaDocumento(placa, filialId) {
+        if (filialId === undefined && window.currentUser) {
+            filialId = window.currentUser.filial_id;
+        }
+
+        try {
+            let qBusca = supabaseClient.from('frotas_documentos').select('pdf_path, filial_id').eq('placa', placa);
+            if (filialId !== null && filialId !== undefined) {
+                qBusca = qBusca.eq('filial_id', filialId);
+            }
+            const { data: registros } = await qBusca;
+
+            if (registros && registros.length > 0) {
+                const paths = registros.map(r => r.pdf_path).filter(Boolean);
+                if (paths.length > 0) {
+                    await supabaseClient.storage.from('frotas-crlv').remove(paths);
+                }
+            }
+        } catch (e) {
+            console.warn("Erro ao apagar PDF do storage:", e);
+        }
+
+        let query = supabaseClient.from('frotas_documentos').delete().eq('placa', placa);
+        if (filialId !== null && filialId !== undefined) {
+            query = query.eq('filial_id', filialId);
+        }
+        const { error } = await query;
+        if (error) throw error;
+    },
+
+    async uploadPdfCRLV(file, placa) {
+        if (!file || !placa) throw new Error("Arquivo ou placa não informados.");
+        
+        const placaLimpa = String(placa).toUpperCase().replace(/[^A-Z0-9]/g, '');
+        const timestamp = Date.now();
+        const path = `${placaLimpa}/crlv-${timestamp}.pdf`;
+
+        const { error: errUpload } = await supabaseClient.storage.from('frotas-crlv').upload(path, file, { cacheControl: '3600', upsert: true, contentType: 'application/pdf' });
+        if (errUpload) throw errUpload;
+
+        const { data: publicUrlData } = supabaseClient.storage.from('frotas-crlv').getPublicUrl(path);
+
+        return { path: path, url: publicUrlData.publicUrl };
+    },
+
+    async deletePdfCRLV(path) {
+        if (!path) return;
+        const { error } = await supabaseClient.storage.from('frotas-crlv').remove([path]);
+        if (error) console.warn("Erro ao apagar PDF:", error);
+    },
+
+    // =====================================================
+    // LÓGICA DE AET (TABELAS PLANIFICADAS RELACIONAIS)
+    // =====================================================
+    async getAets() {
+        try {
+            const query = supabaseClient.from('aet_licencas').select('*, filiais(nome)');
+            const { data, error } = await aplicarFiltroFilial(query);
+            if (error) throw error;
+            return data || [];
+        } catch (e) {
+            console.error("Erro getAets:", e);
+            throw e;
+        }
+    },
+
+    async upsertAet(payload) {
+        const payloadFilial = injetarFilial(payload);
+        const { data, error } = await supabaseClient.from('aet_licencas').upsert([payloadFilial], { 
+            onConflict: 'numero_aet, tipo, filial_id' 
+        });
+        if (error) throw error;
+        return data;
+    },
+
+    async uploadPdfAet(file, numeroAet, tipo) {
+        const pasta = tipo === 'FEDERAL' ? 'federal' : 'estadual';
+        const numeroLimpo = numeroAet.replace(/[^a-zA-Z0-9]/g, '');
+        const filePath = `${pasta}/${numeroLimpo}_${Date.now()}.pdf`;
+        
+        const { data, error } = await supabaseClient.storage.from('frotas-aet').upload(filePath, file);
+        if (error) throw error;
+        
+        const { data: publicData } = supabaseClient.storage.from('frotas-aet').getPublicUrl(filePath);
+        return { path: filePath, url: publicData.publicUrl };
+    },
+
+    async deleteAet(numero, tipo, filialId) {
+        let matchData = { numero_aet: numero, tipo: tipo };
+        if (filialId !== undefined && filialId !== null) matchData.filial_id = filialId;
+        
+        const { error } = await supabaseClient.from('aet_licencas').delete().match(matchData);
+        if (error) throw error;
+    },
+
+    // =====================================================
+    // COMBINAÇÕES AET (PRINCIPAL + COMPLEMENTARES)
+    // =====================================================
+    async getCombinacoesAET() {
+        try {
+            const query = supabaseClient
+                .from('frotas_combinacoes_aet')
+                .select('*')
+                .order('numero_frota', { ascending: true });
+            const { data, error } = await aplicarFiltroFilial(query);
+            if (error) throw error;
+            return data || [];
+        } catch (e) {
+            console.error("Erro getCombinacoesAET:", e);
+            return [];
+        }
+    },
+
+    async upsertCombinacaoAET(payload) {
+        const registro = injetarFilial({
+            ...payload,
+            updated_at: new Date().toISOString()
+        });
+        const { data, error } = await supabaseClient
+            .from('frotas_combinacoes_aet')
+            .upsert([registro], { onConflict: 'filial_id,cavalo_placa' })
+            .select();
+        if (error) throw error;
+        return data;
+    },
+
+    async deleteCombinacaoAET(id) {
+        const { error } = await supabaseClient
+            .from('frotas_combinacoes_aet')
+            .delete()
+            .eq('id', id);
+        if (error) throw error;
+    },
+
+    // =====================================================
+    // COMBINAÇÕES AET — RASCUNHO / SIMULADOR (TABELA ISOLADA)
+    // =====================================================
+    async getCombinacoesAETRascunho() {
+        try {
+            const query = supabaseClient
+                .from('frotas_combinacoes_aet_rascunho')
+                .select('*')
+                .order('numero_frota', { ascending: true });
+            const { data, error } = await aplicarFiltroFilial(query);
+            if (error) throw error;
+            return data || [];
+        } catch (e) {
+            console.error("Erro getCombinacoesAETRascunho:", e);
+            return [];
+        }
+    },
+
+    async upsertCombinacoesAETRascunhoLote(lista) {
+        const registros = (lista || []).map(item => injetarFilial({
+            ...item,
+            updated_at: new Date().toISOString()
+        }));
+        if (registros.length === 0) return [];
+        const { data, error } = await supabaseClient
+            .from('frotas_combinacoes_aet_rascunho')
+            .upsert(registros, { onConflict: 'filial_id,cavalo_placa' })
+            .select();
+        if (error) throw error;
+        return data || [];
+    },
+
+    async deleteCombinacaoAETRascunho(id) {
+        const { error } = await supabaseClient
+            .from('frotas_combinacoes_aet_rascunho')
+            .delete()
+            .eq('id', id);
+        if (error) throw error;
+    },
+
+    async limparRascunhosAETFilial(filialId) {
+        let query = supabaseClient.from('frotas_combinacoes_aet_rascunho').delete().neq('id', 0);
+        if (filialId && filialId !== 'TODAS') {
+            query = query.eq('filial_id', filialId);
+        } else {
+            query = aplicarFiltroFilial(query);
+        }
+        const { error } = await query;
+        if (error) throw error;
+    }
+};
+
+window.db = db;
