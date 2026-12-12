@@ -1,6 +1,6 @@
-// ==================== core/js/apk_updater.js (OTA COM BARRA DE PROGRESSO REAL) ====================
+// ==================== core/js/apk_updater.js (OTA DIRETO VIA GITHUB PAGES + PROGRESSO) ====================
 (function () {
-  const GITHUB_REPO = 'danielantunes15/Aplicativo_serranalog';
+  const PAGES_BASE_URL = 'https://danielantunes15.github.io/Aplicativo_serranalog';
   const INTERVALO_VERIFICACAO_MS = 5 * 60 * 1000; // 5 minutos
 
   let atualizandoAgora = false;
@@ -101,7 +101,7 @@
     }
   }
 
-  // ==================== VERIFICAÇÃO E DOWNLOAD ====================
+  // ==================== VERIFICAÇÃO E DOWNLOAD DIRETO DO PAGES ====================
   async function verificarEAtualizarAutomaticamente(silencioso = true) {
     if (atualizandoAgora || !navigator.onLine) return;
 
@@ -113,8 +113,8 @@
     try {
       const versaoLocal = await obterVersaoLocal();
 
-      const resp = await fetch(`https://api.github.com/repos/${GITHUB_REPO}/releases/latest`, {
-        headers: { 'Accept': 'application/vnd.github+json' },
+      // Consulta o version.json publicado no GitHub Pages (sem cache)
+      const resp = await fetch(`${PAGES_BASE_URL}/version.json?t=${Date.now()}`, {
         cache: 'no-store'
       });
 
@@ -122,8 +122,8 @@
         if (!silencioso && window.Swal) {
           window.Swal.fire({
             icon: 'warning',
-            title: 'Não foi possível verificar',
-            text: `GitHub retornou erro ${resp.status}. Verifique se o repositório é público e possui uma Release publicada.`,
+            title: 'Versão remota indisponível',
+            text: `Não foi possível ler version.json no GitHub Pages (status ${resp.status}).`,
             background: '#0f172a',
             color: '#f8fafc'
           });
@@ -131,9 +131,8 @@
         return;
       }
 
-      const release = await resp.json();
-      const tag = String(release.tag_name || '').trim();
-      const versaoRemota = tag.replace(/^v/i, '');
+      const remotoData = await resp.json();
+      const versaoRemota = String(remotoData.version || '').trim();
 
       if (!versaoRemota || versaoRemota === versaoLocal) {
         if (!silencioso && window.Swal) {
@@ -149,32 +148,17 @@
         return;
       }
 
-      const assets = Array.isArray(release.assets) ? release.assets : [];
-      const assetZip = assets.find(a => a.name === 'dist.zip');
-      if (!assetZip || !assetZip.browser_download_url) {
-        if (!silencioso && window.Swal) {
-          window.Swal.fire({
-            icon: 'warning',
-            title: 'Pacote não encontrado',
-            text: `A versão v${versaoRemota} foi encontrada, mas o arquivo dist.zip não está anexado na Release.`,
-            background: '#0f172a',
-            color: '#f8fafc'
-          });
-        }
-        return;
-      }
+      const zipUrl = `${PAGES_BASE_URL}/dist.zip?v=${encodeURIComponent(versaoRemota)}&t=${Date.now()}`;
 
       atualizandoAgora = true;
-      mostrarProgresso(`Atualizando para v${versaoRemota}`, 'Conectando ao servidor...', 5);
+      mostrarProgresso(`Atualizando para v${versaoRemota}`, 'Baixando pacote direto do servidor...', 8);
 
       const bundle = await updater.download({
-        url: assetZip.browser_download_url,
+        url: zipUrl,
         version: versaoRemota
       });
 
       mostrarProgresso(`Atualizando para v${versaoRemota}`, 'Aplicando melhorias e reiniciando...', 100);
-
-      // Pequena pausa para o usuário ver 100% antes de recarregar
       await new Promise(resolve => setTimeout(resolve, 600));
       await updater.set(bundle);
     } catch (err) {

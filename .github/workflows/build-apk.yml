@@ -7,10 +7,15 @@ on:
 
 permissions:
   contents: write
+  pages: write
+  id-token: write
 
 jobs:
   build:
     runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - name: Baixar codigo
         uses: actions/checkout@v4
@@ -69,10 +74,21 @@ jobs:
           npm ci || npm install
           npx cap sync android
 
-      - name: Compactar pasta www para atualizacao automatica (dist.zip)
+      - name: Compactar pasta www e preparar pacote para GitHub Pages
         run: |
           cd www
           zip -r ../dist.zip .
+          cd ..
+          mkdir -p ota_publish
+          cp dist.zip ota_publish/dist.zip
+          cp www/version.json ota_publish/version.json
+
+      - name: Publicar pacote OTA no GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
+        with:
+          artifact_name: github-pages
+          upload_path: ota_publish
 
       - name: Compilar APK
         run: |
