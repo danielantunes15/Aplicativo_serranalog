@@ -1,19 +1,23 @@
-// ==================== modules/almoxarifado/entregas_requisicoes/almoxarifado_entregas_offline.js ====================
+// ==================== modules/almoxarifado/entregas_requisicoes/almoxarifado_entregas.js (APP MOBILE) ====================
 (function () {
-    const KEY_CACHE_DADOS = 'serranalog_epi_offline_cache_v1';
-    const KEY_FILA_ENTREGAS = 'serranalog_epi_offline_fila_v1';
+    const KEY_CACHE_CAMPO = 'serranalog_epi_offline_cache_v1';
+    const KEY_FILA_CAMPO = 'serranalog_epi_offline_fila_v1';
 
-    let itensEntregaOffline = [];
-    let pecaSelOffline = null;
+    let abaAtivaApp = 'pendentes';
+    let requisicoesOnline = [];
+    let pecasOnline = [];
 
-    // Canvas de assinatura offline
-    let offCanvasColab = null, offCtxColab = null, offDrawColab = false, offHasColab = false;
-    let offCanvasEnt = null, offCtxEnt = null, offDrawEnt = false, offHasEnt = false;
+    let itensNovaEntrega = [];
+    let pecaSelecionadaApp = null;
+
+    // Canvas assinaturas
+    let cColab = null, ctxColab = null, drawColab = false, hasColab = false;
+    let cEnt = null, ctxEnt = null, drawEnt = false, hasEnt = false;
 
     // ==================== STORAGE LOCAL ====================
-    function lerCacheOffline() {
+    function lerCacheCampo() {
         try {
-            return JSON.parse(localStorage.getItem(KEY_CACHE_DADOS) || 'null') || {
+            return JSON.parse(localStorage.getItem(KEY_CACHE_CAMPO) || 'null') || {
                 atualizado_em: null,
                 pecas: [],
                 colaboradores: []
@@ -23,195 +27,78 @@
         }
     }
 
-    function salvarCacheOffline(dados) {
-        localStorage.setItem(KEY_CACHE_DADOS, JSON.stringify(dados));
+    function salvarCacheCampo(dados) {
+        localStorage.setItem(KEY_CACHE_CAMPO, JSON.stringify(dados));
     }
 
-    function lerFilaOffline() {
+    function lerFilaCampo() {
         try {
-            return JSON.parse(localStorage.getItem(KEY_FILA_ENTREGAS) || '[]');
+            return JSON.parse(localStorage.getItem(KEY_FILA_CAMPO) || '[]');
         } catch (e) {
             return [];
         }
     }
 
-    function salvarFilaOffline(fila) {
-        localStorage.setItem(KEY_FILA_ENTREGAS, JSON.stringify(fila));
-        atualizarBarraOffline();
+    function salvarFilaCampo(fila) {
+        localStorage.setItem(KEY_FILA_CAMPO, JSON.stringify(fila));
+        atualizarStatusRedeUI();
     }
 
-    function base64ParaBlobOffline(base64, mimeType) {
-        const byteCharacters = atob(base64.split(',')[1]);
-        const byteNumbers = new Array(byteCharacters.length);
-        for (let i = 0; i < byteCharacters.length; i++) {
-            byteNumbers[i] = byteCharacters.charCodeAt(i);
-        }
-        return new Blob([new Uint8Array(byteNumbers)], { type: mimeType });
+    function base64ParaBlob(base64, mimeType) {
+        const byteChars = atob(base64.split(',')[1]);
+        const byteNums = new Array(byteChars.length);
+        for (let i = 0; i < byteChars.length; i++) byteNums[i] = byteChars.charCodeAt(i);
+        return new Blob([new Uint8Array(byteNums)], { type: mimeType });
     }
 
-    // ==================== INJEÇÃO DE INTERFACE ====================
-    function injetarInterfaceOffline() {
-        const container = document.querySelector('.almo-container');
-        if (!container || document.getElementById('barraOfflineEntregas')) return;
-
-        const barraHtml = `
-        <div id="barraOfflineEntregas" style="background:#0f172a; border:1px solid #334155; border-radius:12px; padding:14px 16px; margin-bottom:18px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
-            <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
-                <span id="badgeStatusRede" class="badge" style="background:#10b981; color:#fff; font-size:0.82rem;">
-                    <i class="fas fa-wifi"></i> Online
-                </span>
-                <span id="infoCacheOffline" style="color:#94a3b8; font-size:0.82rem;">
-                    Nenhum pacote baixado para campo.
-                </span>
-            </div>
-            <div style="display:flex; gap:8px; flex-wrap:wrap;">
-                <button type="button" class="btn-modern btn-dark" style="padding:8px 12px; font-size:0.84rem;" onclick="baixarDadosCampoOffline()">
-                    <i class="fas fa-cloud-download-alt"></i> Baixar p/ Campo
-                </button>
-                <button type="button" class="btn-modern btn-success" style="padding:8px 12px; font-size:0.84rem;" onclick="abrirModalEntregaEpiOffline()">
-                    <i class="fas fa-hard-hat"></i> Nova Entrega EPI (Offline)
-                </button>
-                <button type="button" id="btnSincronizarOffline" class="btn-modern btn-warning" style="padding:8px 12px; font-size:0.84rem; display:none;" onclick="sincronizarEntregasOffline()">
-                    <i class="fas fa-cloud-upload-alt"></i> Sincronizar (<span id="qtdFilaOffline">0</span>)
-                </button>
-            </div>
-        </div>`;
-
-        const header = container.querySelector('.almo-header');
-        if (header) {
-            header.insertAdjacentHTML('afterend', barraHtml);
+    // ==================== INICIALIZAÇÃO ====================
+    window.renderizarAlmoxarifadoEntregas = async function () {
+        atualizarStatusRedeUI();
+        if (navigator.onLine) {
+            await carregarFilaOnlineApp();
         } else {
-            container.insertAdjacentHTML('afterbegin', barraHtml);
+            abaAtivaApp = 'offline';
+            atualizarAbasUI();
+            renderizarCardsEntregas();
         }
+    };
 
-        if (!document.getElementById('modalEntregaEpiOffline')) {
-            const modalHtml = `
-            <div id="modalEntregaEpiOffline" class="almo-modal" style="z-index:10050;">
-                <div class="almo-modal-content" style="max-width:760px;">
-                    <span class="almo-close" onclick="fecharModalEntregaEpiOffline()">&times;</span>
-                    <h3 style="color:#34d399; margin-top:0; font-size:1.4rem; display:flex; align-items:center; gap:10px;">
-                        <i class="fas fa-hard-hat"></i> Entrega de EPI / Material (Modo Campo)
-                    </h3>
-                    <p style="color:#94a3b8; font-size:0.88rem; margin-top:-6px; margin-bottom:16px;">
-                        Funciona sem internet. Os dados e assinaturas ficam salvos no aparelho até sincronizar.
-                    </p>
-
-                    <div id="passoDadosEpiOffline">
-                        <div class="baixa-os-box">
-                            <label class="baixa-os-label"><i class="fas fa-user"></i> 1. Colaborador (Recebedor)</label>
-                            <input type="text" id="offInputColab" list="offListaColabs" class="baixa-os-input" placeholder="Digite ou selecione o colaborador..." autocomplete="off">
-                            <datalist id="offListaColabs"></datalist>
-                        </div>
-
-                        <div class="baixa-os-box">
-                            <label class="baixa-os-label"><i class="fas fa-box-open"></i> 2. Adicionar EPIs / Materiais</label>
-                            <div style="display:grid; grid-template-columns:2fr 0.7fr auto; gap:10px; align-items:end;" class="express-grid">
-                                <div style="position:relative;">
-                                    <input type="text" id="offInputPeca" class="baixa-os-input" placeholder="Buscar EPI por nome ou código..." oninput="filtrarPecasOffline()" onclick="filtrarPecasOffline()" autocomplete="off">
-                                    <div id="offDropdownPecas" class="baixa-peca-dropdown"></div>
-                                </div>
-                                <div>
-                                    <input type="number" id="offInputQtd" class="baixa-os-input" value="1" min="1" step="1" style="text-align:center; font-weight:bold;">
-                                </div>
-                                <div>
-                                    <button type="button" class="btn-modern btn-primary" style="height:44px;" onclick="adicionarItemEpiOffline()">
-                                        <i class="fas fa-plus"></i> Add
-                                    </button>
-                                </div>
-                            </div>
-                        </div>
-
-                        <div class="almo-table-container" style="background:#0f172a; min-height:110px; margin-bottom:16px;">
-                            <table class="almo-table" style="min-width:460px;">
-                                <thead>
-                                    <tr>
-                                        <th>EPI / Material</th>
-                                        <th style="text-align:center; width:80px;">Qtd</th>
-                                        <th style="text-align:center; width:70px;">Remover</th>
-                                    </tr>
-                                </thead>
-                                <tbody id="offTbodyItens">
-                                    <tr><td colspan="3" style="text-align:center; color:#64748b; padding:20px;">Nenhum item adicionado.</td></tr>
-                                </tbody>
-                            </table>
-                        </div>
-
-                        <div style="display:flex; gap:10px; justify-content:flex-end; flex-wrap:wrap;">
-                            <button type="button" class="btn-modern btn-dark" onclick="fecharModalEntregaEpiOffline()">Cancelar</button>
-                            <button type="button" class="btn-modern btn-success" onclick="irParaAssinaturaOffline()">
-                                Colher Assinaturas <i class="fas fa-signature"></i>
-                            </button>
-                        </div>
-                    </div>
-
-                    <div id="passoAssinaturaEpiOffline" style="display:none; text-align:center;">
-                        <div style="background:#fff; border-radius:8px; padding:12px; margin-bottom:14px;">
-                            <p style="color:#0f172a; font-weight:bold; margin:0 0 8px 0;">1. Assinatura do Colaborador (Recebedor)</p>
-                            <canvas id="offCanvasColab" width="500" height="160" style="border:2px dashed #cbd5e1; touch-action:none; width:100%; border-radius:6px;"></canvas>
-                            <div style="text-align:right; margin-top:6px;">
-                                <button type="button" class="btn-action-sm btn-warning" onclick="limparAssinaturaOffline('colab')"><i class="fas fa-eraser"></i> Limpar</button>
-                            </div>
-                        </div>
-
-                        <div style="background:#fff; border-radius:8px; padding:12px; margin-bottom:16px;">
-                            <p style="color:#0f172a; font-weight:bold; margin:0 0 8px 0;">2. Assinatura do Entregador</p>
-                            <canvas id="offCanvasEnt" width="500" height="160" style="border:2px dashed #cbd5e1; touch-action:none; width:100%; border-radius:6px;"></canvas>
-                            <div style="text-align:right; margin-top:6px;">
-                                <button type="button" class="btn-action-sm btn-warning" onclick="limparAssinaturaOffline('ent')"><i class="fas fa-eraser"></i> Limpar</button>
-                            </div>
-                        </div>
-
-                        <div style="display:flex; gap:10px; justify-content:center; flex-wrap:wrap;">
-                            <button type="button" class="btn-modern btn-dark" onclick="voltarDadosEpiOffline()"><i class="fas fa-arrow-left"></i> Voltar</button>
-                            <button type="button" class="btn-modern btn-success" onclick="salvarEntregaNaFilaOffline()">
-                                <i class="fas fa-save"></i> Salvar Entrega
-                            </button>
-                        </div>
-                    </div>
-                </div>
-            </div>`;
-            document.body.insertAdjacentHTML('beforeend', modalHtml);
-        }
-
-        atualizarBarraOffline();
-    }
-
-    function atualizarBarraOffline() {
-        const badge = document.getElementById('badgeStatusRede');
-        const info = document.getElementById('infoCacheOffline');
-        const btnSync = document.getElementById('btnSincronizarOffline');
-        const qtdSpan = document.getElementById('qtdFilaOffline');
-        if (!badge) return;
+    function atualizarStatusRedeUI() {
+        const pill = document.getElementById('appNetPill');
+        const info = document.getElementById('appCacheInfo');
+        const banner = document.getElementById('appSyncBanner');
+        const syncCount = document.getElementById('appSyncCount');
+        const badgeOff = document.getElementById('badgeOfflineApp');
+        if (!pill) return;
 
         const online = navigator.onLine;
-        badge.style.background = online ? '#10b981' : '#ef4444';
-        badge.innerHTML = online
+        pill.style.background = online ? '#10b981' : '#ef4444';
+        pill.innerHTML = online
             ? '<i class="fas fa-wifi"></i> Online'
-            : '<i class="fas fa-plane"></i> Offline (Campo)';
+            : '<i class="fas fa-plane"></i> Offline';
 
-        const cache = lerCacheOffline();
+        const cache = lerCacheCampo();
         if (cache.atualizado_em) {
             const dt = new Date(cache.atualizado_em).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
-            info.innerHTML = `<i class="fas fa-check-circle" style="color:#34d399;"></i> Dados de campo baixados em <b>${dt}</b> (${cache.pecas.length} itens • ${cache.colaboradores.length} colabs)`;
+            info.innerHTML = `Baixado: <b>${dt}</b><br>${cache.pecas.length} EPIs • ${cache.colaboradores.length} colabs`;
         } else {
-            info.innerHTML = '<i class="fas fa-exclamation-circle" style="color:#fbbf24;"></i> Clique em <b>Baixar p/ Campo</b> antes de sair para área sem sinal.';
+            info.innerHTML = 'Toque em <b>Baixar p/ Campo</b><br>antes de sair sem sinal';
         }
 
-        const fila = lerFilaOffline();
-        if (btnSync && qtdSpan) {
-            qtdSpan.innerText = fila.length;
-            btnSync.style.display = fila.length > 0 ? 'inline-flex' : 'none';
-        }
+        const fila = lerFilaCampo();
+        if (badgeOff) badgeOff.innerText = fila.length;
+        if (syncCount) syncCount.innerText = fila.length;
+        if (banner) banner.style.display = fila.length > 0 ? 'flex' : 'none';
     }
 
     // ==================== BAIXAR DADOS PARA CAMPO ====================
     window.baixarDadosCampoOffline = async function () {
         if (!navigator.onLine) {
-            Swal.fire('Sem Internet', 'Conecte-se à internet antes de baixar os dados para uso em campo.', 'warning');
+            Swal.fire('Sem Internet', 'Conecte-se à internet antes de baixar os dados para o campo.', 'warning');
             return;
         }
 
-        Swal.fire({ title: 'Baixando dados...', text: 'Salvando EPIs e colaboradores no aparelho.', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+        Swal.fire({ title: 'Baixando...', text: 'Salvando EPIs e colaboradores no celular.', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
 
         try {
             const pecas = (typeof db !== 'undefined' && db.getPecas) ? (await db.getPecas() || []) : [];
@@ -224,10 +111,10 @@
             if (typeof window.aplicarFiltroFilial === 'function') {
                 qColabs = window.aplicarFiltroFilial(qColabs);
             }
-            const { data: colabs, error: errColabs } = await qColabs;
-            if (errColabs) throw errColabs;
+            const { data: colabs, error } = await qColabs;
+            if (error) throw error;
 
-            const pacote = {
+            salvarCacheCampo({
                 atualizado_em: new Date().toISOString(),
                 pecas: pecas.map(p => ({
                     id: p.id,
@@ -238,301 +125,413 @@
                     preco_medio: parseFloat(p.preco_medio || 0)
                 })),
                 colaboradores: (colabs || []).map(c => c.nome).filter(Boolean)
-            };
+            });
 
-            salvarCacheOffline(pacote);
-            atualizarBarraOffline();
-
-            Swal.fire('Pronto para o Campo!', `${pacote.pecas.length} itens e ${pacote.colaboradores.length} colaboradores salvos no celular.`, 'success');
+            atualizarStatusRedeUI();
+            Swal.fire('Pronto para o Campo!', `${pecas.length} itens e ${(colabs || []).length} colaboradores salvos offline.`, 'success');
         } catch (e) {
-            console.error('[Offline] Erro ao baixar dados:', e);
-            Swal.fire('Erro', 'Não foi possível baixar os dados: ' + (e.message || e), 'error');
+            console.error('[AppEntregas] Erro ao baixar:', e);
+            Swal.fire('Erro', 'Falha ao baixar dados: ' + (e.message || e), 'error');
         }
     };
 
-    // ==================== MODAL NOVA ENTREGA EPI OFFLINE ====================
-    window.abrirModalEntregaEpiOffline = function () {
-        const cache = lerCacheOffline();
-        if (!cache.pecas || cache.pecas.length === 0) {
-            Swal.fire('Dados não baixados', 'Clique primeiro em "Baixar p/ Campo" enquanto estiver com internet.', 'warning');
+    // ==================== CARREGAR FILA ONLINE ====================
+    async function carregarFilaOnlineApp() {
+        try {
+            pecasOnline = (typeof db !== 'undefined' && db.getPecas) ? (await db.getPecas() || []) : [];
+            if (!window.supabaseClient) return;
+
+            let qColab = window.supabaseClient.from('almoxarifado_requisicoes').select('*').order('id', { ascending: false }).limit(80);
+            if (typeof window.aplicarFiltroFilial === 'function') qColab = window.aplicarFiltroFilial(qColab);
+            const { data: reqsColab } = await qColab;
+
+            let qOS = window.supabaseClient.from('os_pecas_utilizadas').select('*').order('id', { ascending: false }).limit(80);
+            if (typeof window.aplicarFiltroFilial === 'function') qOS = window.aplicarFiltroFilial(qOS);
+            const { data: reqsOS } = await qOS;
+
+            const unificadas = [];
+            (reqsColab || []).forEach(r => unificadas.push({ ...r, source_table: 'almoxarifado_requisicoes' }));
+            (reqsOS || []).forEach(r => unificadas.push({ ...r, source_table: 'os_pecas_utilizadas' }));
+            unificadas.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+
+            requisicoesOnline = unificadas;
+            const pendentesCount = agruparOnline(requisicoesOnline).filter(g => g.status === 'Pendente').length;
+            const badgeFila = document.getElementById('badgeFilaApp');
+            if (badgeFila) badgeFila.innerText = pendentesCount;
+
+            renderizarCardsEntregas();
+        } catch (e) {
+            console.warn('[AppEntregas] Modo offline ou erro ao carregar fila:', e);
+            renderizarCardsEntregas();
+        }
+    }
+
+    function agruparOnline(lista) {
+        const map = {};
+        lista.forEach(r => {
+            const chave = r.source_table === 'almoxarifado_requisicoes'
+                ? `${r.created_at}_${r.colaborador_nome}`
+                : `${r.created_at}_${r.os_id || r.centro_custo}`;
+            if (!map[chave]) {
+                map[chave] = {
+                    data: r.created_at,
+                    origem: r.source_table,
+                    titulo: r.source_table === 'almoxarifado_requisicoes'
+                        ? (r.colaborador_nome || 'Colaborador')
+                        : (r.centro_custo || `O.S #${r.os_id}`),
+                    subtitulo: r.source_table === 'almoxarifado_requisicoes'
+                        ? `Solicitante: ${r.usuario_solicitante || '-'}`
+                        : `Mecânico: ${r.mecanico || '-'}`,
+                    status: r.status || 'Pendente',
+                    itens: []
+                };
+            }
+            if (!r.status || r.status === 'Pendente') map[chave].status = 'Pendente';
+            map[chave].itens.push(r);
+        });
+        return Object.values(map);
+    }
+
+    // ==================== ABAS E RENDERIZAÇÃO DE CARDS ====================
+    function atualizarAbasUI() {
+        ['pendentes', 'offline', 'hoje'].forEach(aba => {
+            const el = document.getElementById('seg-' + aba);
+            if (el) el.classList.toggle('active', abaAtivaApp === aba);
+        });
+    }
+
+    window.trocarAbaAppEntregas = function (aba) {
+        abaAtivaApp = aba;
+        atualizarAbasUI();
+        renderizarCardsEntregas();
+    };
+
+    window.renderizarCardsEntregas = function () {
+        const container = document.getElementById('listaEntregasMobile');
+        if (!container) return;
+
+        const termo = (document.getElementById('appBuscaEntregas')?.value || '').trim().toLowerCase();
+
+        // ABA OFFLINE
+        if (abaAtivaApp === 'offline') {
+            const fila = lerFilaCampo().filter(r =>
+                !termo ||
+                r.colaborador_nome.toLowerCase().includes(termo) ||
+                r.itens.some(i => i.nome.toLowerCase().includes(termo))
+            );
+
+            if (fila.length === 0) {
+                container.innerHTML = `<div style="text-align:center; color:#64748b; padding:32px 12px;">
+                    <i class="fas fa-check-circle fa-2x" style="margin-bottom:8px; color:#334155;"></i><br>
+                    Nenhuma entrega offline pendente de envio.
+                </div>`;
+                return;
+            }
+
+            container.innerHTML = fila.map(reg => {
+                const dt = new Date(reg.created_at).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+                const itensHtml = reg.itens.map(i => `<div class="app-ent-item-row"><span>• ${i.nome}</span><strong>${i.quantidade} ${i.unidade}</strong></div>`).join('');
+                return `
+                <div class="app-ent-card" style="border-left:4px solid #f59e0b;">
+                    <div class="app-ent-card-top">
+                        <div>
+                            <h4 class="app-ent-title">${reg.colaborador_nome}</h4>
+                            <div class="app-ent-sub"><i class="far fa-clock"></i> ${dt} • Salvo no aparelho</div>
+                        </div>
+                        <span class="app-status-chip" style="background:#f59e0b;">Aguardando envio</span>
+                    </div>
+                    <div class="app-ent-items">${itensHtml}</div>
+                </div>`;
+            }).join('');
             return;
         }
 
-        itensEntregaOffline = [];
-        pecaSelOffline = null;
-
-        const datalist = document.getElementById('offListaColabs');
-        if (datalist) {
-            datalist.innerHTML = cache.colaboradores.map(nome => `<option value="${nome}">`).join('');
+        // ABAS ONLINE (FILA PENDENTE OU HOJE)
+        if (!navigator.onLine) {
+            container.innerHTML = `<div style="text-align:center; color:#94a3b8; padding:30px 12px;">
+                <i class="fas fa-wifi-slash fa-2x" style="margin-bottom:10px; color:#ef4444;"></i><br>
+                Você está offline. Use <b>Nova Entrega EPI</b> para registrar no campo.
+            </div>`;
+            return;
         }
 
-        document.getElementById('offInputColab').value = '';
-        document.getElementById('offInputPeca').value = '';
-        document.getElementById('offInputQtd').value = '1';
-        document.getElementById('offDropdownPecas').style.display = 'none';
-        document.getElementById('passoDadosEpiOffline').style.display = 'block';
-        document.getElementById('passoAssinaturaEpiOffline').style.display = 'none';
+        const hojeStr = new Date().toLocaleDateString('pt-BR');
+        let grupos = agruparOnline(requisicoesOnline);
 
-        renderizarItensEpiOffline();
-        document.getElementById('modalEntregaEpiOffline').style.display = 'flex';
-    };
+        if (abaAtivaApp === 'pendentes') {
+            grupos = grupos.filter(g => g.status === 'Pendente');
+        } else if (abaAtivaApp === 'hoje') {
+            grupos = grupos.filter(g => g.data && new Date(g.data).toLocaleDateString('pt-BR') === hojeStr);
+        }
 
-    window.fecharModalEntregaEpiOffline = function () {
-        document.getElementById('modalEntregaEpiOffline').style.display = 'none';
-    };
+        if (termo) {
+            grupos = grupos.filter(g =>
+                g.titulo.toLowerCase().includes(termo) ||
+                g.subtitulo.toLowerCase().includes(termo)
+            );
+        }
 
-    window.filtrarPecasOffline = function () {
-        const inp = document.getElementById('offInputPeca');
-        const dd = document.getElementById('offDropdownPecas');
-        const cache = lerCacheOffline();
-        const termo = (inp.value || '').trim().toLowerCase();
-        pecaSelOffline = null;
+        if (grupos.length === 0) {
+            container.innerHTML = `<div style="text-align:center; color:#64748b; padding:32px 12px;">Nenhuma requisição encontrada.</div>`;
+            return;
+        }
 
-        const filtradas = cache.pecas.filter(p =>
-            !termo || p.nome.toLowerCase().includes(termo) || p.codigo.toLowerCase().includes(termo)
-        ).slice(0, 30);
+        container.innerHTML = grupos.map(g => {
+            const dt = g.data ? new Date(g.data).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '-';
+            const corStatus = g.status === 'Aprovado' ? '#10b981' : (g.status === 'Pendente' ? '#f59e0b' : '#64748b');
+            const itensHtml = g.itens.map(item => {
+                const p = pecasOnline.find(x => String(x.id) === String(item.peca_id));
+                return `<div class="app-ent-item-row"><span>• ${p ? p.nome : 'Item #' + item.peca_id}</span><strong>${item.quantidade}</strong></div>`;
+            }).join('');
 
-        if (filtradas.length === 0) {
-            dd.innerHTML = '<div style="padding:10px; color:#94a3b8; text-align:center;">Nenhum item encontrado.</div>';
-        } else {
-            dd.innerHTML = filtradas.map(p => `
-                <div class="baixa-peca-opt" onclick="selecionarPecaOffline(${p.id})">
+            return `
+            <div class="app-ent-card">
+                <div class="app-ent-card-top">
                     <div>
-                        <strong style="color:#f8fafc;">${p.nome}</strong><br>
-                        <small style="color:#60a5fa; font-family:monospace;">${p.codigo}</small>
+                        <h4 class="app-ent-title">${g.titulo}</h4>
+                        <div class="app-ent-sub">${g.subtitulo} • ${dt}</div>
                     </div>
-                    <span style="color:#34d399; font-weight:bold;">${p.quantidade} ${p.unidade}</span>
-                </div>`).join('');
+                    <span class="app-status-chip" style="background:${corStatus};">${g.status}</span>
+                </div>
+                <div class="app-ent-items">${itensHtml}</div>
+            </div>`;
+        }).join('');
+    };
+
+    // ==================== MODAL NOVA ENTREGA EPI (OFFLINE / CAMPO) ====================
+    window.abrirModalNovaEntregaEPI = function () {
+        const cache = lerCacheCampo();
+        if (!cache.pecas || cache.pecas.length === 0) {
+            Swal.fire('Baixe os dados primeiro', 'Toque em "Baixar p/ Campo" enquanto tiver internet para carregar a lista de EPIs e colaboradores.', 'warning');
+            return;
         }
+
+        itensNovaEntrega = [];
+        pecaSelecionadaApp = null;
+
+        document.getElementById('epiListaColabs').innerHTML = cache.colaboradores.map(n => `<option value="${n}">`).join('');
+        document.getElementById('epiInputColab').value = '';
+        document.getElementById('epiInputPeca').value = '';
+        document.getElementById('epiInputQtd').value = '1';
+        document.getElementById('epiDropdownPecas').style.display = 'none';
+        document.getElementById('stepDadosEPI').style.display = 'block';
+        document.getElementById('stepAssinaturaEPI').style.display = 'none';
+
+        renderizarItensNovaEntrega();
+        document.getElementById('modalNovaEntregaEPI').style.display = 'flex';
+    };
+
+    window.fecharModalAppEntregas = function (id) {
+        const el = document.getElementById(id);
+        if (el) el.style.display = 'none';
+    };
+
+    window.filtrarPecasAppEPI = function () {
+        const inp = document.getElementById('epiInputPeca');
+        const dd = document.getElementById('epiDropdownPecas');
+        const cache = lerCacheCampo();
+        const termo = (inp.value || '').trim().toLowerCase();
+        pecaSelecionadaApp = null;
+
+        const lista = cache.pecas.filter(p =>
+            !termo || p.nome.toLowerCase().includes(termo) || p.codigo.toLowerCase().includes(termo)
+        ).slice(0, 25);
+
+        dd.innerHTML = lista.length === 0
+            ? '<div style="padding:10px; color:#94a3b8; text-align:center;">Nenhum EPI encontrado.</div>'
+            : lista.map(p => `
+                <div class="app-dropdown-opt" onclick="selecionarPecaAppEPI(${p.id})">
+                    <div><strong>${p.nome}</strong><br><small style="color:#60a5fa;">${p.codigo}</small></div>
+                    <span style="color:#34d399; font-weight:700;">${p.quantidade} ${p.unidade}</span>
+                </div>`).join('');
         dd.style.display = 'block';
     };
 
-    window.selecionarPecaOffline = function (id) {
-        const cache = lerCacheOffline();
-        const peca = cache.pecas.find(p => String(p.id) === String(id));
-        if (!peca) return;
-        pecaSelOffline = peca;
-        document.getElementById('offInputPeca').value = `[${peca.codigo}] ${peca.nome}`;
-        document.getElementById('offDropdownPecas').style.display = 'none';
+    window.selecionarPecaAppEPI = function (id) {
+        const cache = lerCacheCampo();
+        const p = cache.pecas.find(x => String(x.id) === String(id));
+        if (!p) return;
+        pecaSelecionadaApp = p;
+        document.getElementById('epiInputPeca').value = `[${p.codigo}] ${p.nome}`;
+        document.getElementById('epiDropdownPecas').style.display = 'none';
     };
 
-    window.adicionarItemEpiOffline = function () {
-        if (!pecaSelOffline) {
-            Swal.fire('Atenção', 'Selecione um EPI/material da lista.', 'warning');
+    window.adicionarItemAppEPI = function () {
+        if (!pecaSelecionadaApp) {
+            Swal.fire('Atenção', 'Selecione um EPI da lista.', 'warning');
             return;
         }
-        const qtd = parseFloat(document.getElementById('offInputQtd').value || '0');
+        const qtd = parseFloat(document.getElementById('epiInputQtd').value || '0');
         if (isNaN(qtd) || qtd <= 0) {
             Swal.fire('Atenção', 'Informe uma quantidade válida.', 'warning');
             return;
         }
 
-        const existente = itensEntregaOffline.find(i => String(i.peca_id) === String(pecaSelOffline.id));
-        if (existente) {
-            existente.quantidade += qtd;
-        } else {
-            itensEntregaOffline.push({
-                peca_id: pecaSelOffline.id,
-                codigo: pecaSelOffline.codigo,
-                nome: pecaSelOffline.nome,
-                unidade: pecaSelOffline.unidade,
-                valor_unitario: pecaSelOffline.preco_medio || 0,
+        const existe = itensNovaEntrega.find(i => String(i.peca_id) === String(pecaSelecionadaApp.id));
+        if (existe) existe.quantidade += qtd;
+        else {
+            itensNovaEntrega.push({
+                peca_id: pecaSelecionadaApp.id,
+                codigo: pecaSelecionadaApp.codigo,
+                nome: pecaSelecionadaApp.nome,
+                unidade: pecaSelecionadaApp.unidade,
+                valor_unitario: pecaSelecionadaApp.preco_medio || 0,
                 quantidade: qtd
             });
         }
 
-        pecaSelOffline = null;
-        document.getElementById('offInputPeca').value = '';
-        document.getElementById('offInputQtd').value = '1';
-        renderizarItensEpiOffline();
+        pecaSelecionadaApp = null;
+        document.getElementById('epiInputPeca').value = '';
+        document.getElementById('epiInputQtd').value = '1';
+        renderizarItensNovaEntrega();
     };
 
-    window.removerItemEpiOffline = function (idx) {
-        itensEntregaOffline.splice(idx, 1);
-        renderizarItensEpiOffline();
+    window.removerItemAppEPI = function (idx) {
+        itensNovaEntrega.splice(idx, 1);
+        renderizarItensNovaEntrega();
     };
 
-    function renderizarItensEpiOffline() {
-        const tbody = document.getElementById('offTbodyItens');
-        if (!tbody) return;
-        if (itensEntregaOffline.length === 0) {
-            tbody.innerHTML = '<tr><td colspan="3" style="text-align:center; color:#64748b; padding:20px;">Nenhum item adicionado.</td></tr>';
+    function renderizarItensNovaEntrega() {
+        const box = document.getElementById('epiListaItensSelecionados');
+        if (!box) return;
+        if (itensNovaEntrega.length === 0) {
+            box.innerHTML = '<span style="color:#64748b; text-align:center; padding:8px;">Nenhum EPI adicionado ainda.</span>';
             return;
         }
-        tbody.innerHTML = itensEntregaOffline.map((item, idx) => `
-            <tr>
-                <td><strong style="color:#f8fafc;">${item.nome}</strong> <small style="color:#60a5fa;">(${item.codigo})</small></td>
-                <td style="text-align:center; font-weight:bold; color:#34d399;">${item.quantidade} ${item.unidade}</td>
-                <td style="text-align:center;">
-                    <button type="button" class="btn-action-sm btn-danger" onclick="removerItemEpiOffline(${idx})"><i class="fas fa-trash"></i></button>
-                </td>
-            </tr>`).join('');
+        box.innerHTML = itensNovaEntrega.map((i, idx) => `
+            <div class="app-ent-item-row" style="align-items:center; padding:4px 0; border-bottom:1px solid #1e293b;">
+                <span>${i.nome}</span>
+                <div style="display:flex; align-items:center; gap:8px;">
+                    <strong style="color:#34d399;">${i.quantidade} ${i.unidade}</strong>
+                    <button type="button" class="app-btn-sm" style="background:#ef4444; padding:4px 8px;" onclick="removerItemAppEPI(${idx})"><i class="fas fa-trash"></i></button>
+                </div>
+            </div>`).join('');
     }
 
-    // ==================== ASSINATURA OFFLINE ====================
-    function initCanvasOffline() {
-        const c1 = document.getElementById('offCanvasColab');
-        const c2 = document.getElementById('offCanvasEnt');
-        if (!c1 || !c2) return;
+    // ==================== ASSINATURAS TOUCH ====================
+    function initCanvasApp() {
+        const el1 = document.getElementById('appCanvasColab');
+        const el2 = document.getElementById('appCanvasEnt');
+        if (!el1 || !el2) return;
 
-        if (offCanvasColab !== c1) {
-            offCanvasColab = c1;
-            offCtxColab = c1.getContext('2d');
-            vincularEventosCanvasOffline(c1, offCtxColab, 'colab');
-        }
-        if (offCanvasEnt !== c2) {
-            offCanvasEnt = c2;
-            offCtxEnt = c2.getContext('2d');
-            vincularEventosCanvasOffline(c2, offCtxEnt, 'ent');
-        }
+        if (cColab !== el1) { cColab = el1; ctxColab = el1.getContext('2d'); bindCanvas(el1, ctxColab, 'colab'); }
+        if (cEnt !== el2) { cEnt = el2; ctxEnt = el2.getContext('2d'); bindCanvas(el2, ctxEnt, 'ent'); }
     }
 
-    function vincularEventosCanvasOffline(canvas, ctx, tipo) {
-        ctx.lineWidth = 3;
-        ctx.lineCap = 'round';
-        ctx.strokeStyle = '#000';
-        const getPos = (e) => {
-            const rect = canvas.getBoundingClientRect();
-            const cx = e.touches ? e.touches[0].clientX : e.clientX;
-            const cy = e.touches ? e.touches[0].clientY : e.clientY;
-            return { x: (cx - rect.left) * (canvas.width / rect.width), y: (cy - rect.top) * (canvas.height / rect.height) };
+    function bindCanvas(canvas, ctx, tipo) {
+        ctx.lineWidth = 3; ctx.lineCap = 'round'; ctx.strokeStyle = '#000';
+        const pos = (e) => {
+            const r = canvas.getBoundingClientRect();
+            const x = (e.touches ? e.touches[0].clientX : e.clientX) - r.left;
+            const y = (e.touches ? e.touches[0].clientY : e.clientY) - r.top;
+            return { x: x * (canvas.width / r.width), y: y * (canvas.height / r.height) };
         };
         const start = (e) => {
             e.preventDefault();
-            if (tipo === 'colab') { offDrawColab = true; offHasColab = true; }
-            else { offDrawEnt = true; offHasEnt = true; }
-            const p = getPos(e);
-            ctx.beginPath();
-            ctx.moveTo(p.x, p.y);
+            if (tipo === 'colab') { drawColab = true; hasColab = true; } else { drawEnt = true; hasEnt = true; }
+            const p = pos(e); ctx.beginPath(); ctx.moveTo(p.x, p.y);
         };
         const move = (e) => {
             e.preventDefault();
-            if (tipo === 'colab' ? !offDrawColab : !offDrawEnt) return;
-            const p = getPos(e);
-            ctx.lineTo(p.x, p.y);
-            ctx.stroke();
+            if (tipo === 'colab' ? !drawColab : !drawEnt) return;
+            const p = pos(e); ctx.lineTo(p.x, p.y); ctx.stroke();
         };
-        const stop = () => {
-            if (tipo === 'colab') offDrawColab = false;
-            else offDrawEnt = false;
+        const end = () => {
+            if (tipo === 'colab') drawColab = false; else drawEnt = false;
             ctx.closePath();
         };
         canvas.addEventListener('mousedown', start);
         canvas.addEventListener('mousemove', move);
-        canvas.addEventListener('mouseup', stop);
-        canvas.addEventListener('mouseout', stop);
+        canvas.addEventListener('mouseup', end);
         canvas.addEventListener('touchstart', start, { passive: false });
         canvas.addEventListener('touchmove', move, { passive: false });
-        canvas.addEventListener('touchend', stop);
+        canvas.addEventListener('touchend', end);
     }
 
-    window.limparAssinaturaOffline = function (tipo) {
-        if (tipo === 'colab' && offCtxColab) {
-            offCtxColab.clearRect(0, 0, offCanvasColab.width, offCanvasColab.height);
-            offHasColab = false;
-        }
-        if (tipo === 'ent' && offCtxEnt) {
-            offCtxEnt.clearRect(0, 0, offCanvasEnt.width, offCanvasEnt.height);
-            offHasEnt = false;
-        }
+    window.limparCanvasApp = function (tipo) {
+        if (tipo === 'colab' && ctxColab) { ctxColab.clearRect(0, 0, cColab.width, cColab.height); hasColab = false; }
+        if (tipo === 'ent' && ctxEnt) { ctxEnt.clearRect(0, 0, cEnt.width, cEnt.height); hasEnt = false; }
     };
 
-    window.irParaAssinaturaOffline = function () {
-        const colab = (document.getElementById('offInputColab').value || '').trim();
-        if (!colab) {
-            Swal.fire('Atenção', 'Informe o nome do colaborador que está recebendo.', 'warning');
-            return;
-        }
-        if (itensEntregaOffline.length === 0) {
-            Swal.fire('Atenção', 'Adicione pelo menos um EPI/material.', 'warning');
-            return;
-        }
-        document.getElementById('passoDadosEpiOffline').style.display = 'none';
-        document.getElementById('passoAssinaturaEpiOffline').style.display = 'block';
-        setTimeout(() => {
-            initCanvasOffline();
-            limparAssinaturaOffline('colab');
-            limparAssinaturaOffline('ent');
-        }, 150);
+    window.avancarAssinaturaAppEPI = function () {
+        const colab = (document.getElementById('epiInputColab').value || '').trim();
+        if (!colab) return Swal.fire('Atenção', 'Informe o colaborador.', 'warning');
+        if (itensNovaEntrega.length === 0) return Swal.fire('Atenção', 'Adicione pelo menos um EPI.', 'warning');
+
+        document.getElementById('stepDadosEPI').style.display = 'none';
+        document.getElementById('stepAssinaturaEPI').style.display = 'block';
+        setTimeout(() => { initCanvasApp(); limparCanvasApp('colab'); limparCanvasApp('ent'); }, 150);
     };
 
-    window.voltarDadosEpiOffline = function () {
-        document.getElementById('passoAssinaturaEpiOffline').style.display = 'none';
-        document.getElementById('passoDadosEpiOffline').style.display = 'block';
+    window.voltarDadosAppEPI = function () {
+        document.getElementById('stepAssinaturaEPI').style.display = 'none';
+        document.getElementById('stepDadosEPI').style.display = 'block';
     };
 
-    window.salvarEntregaNaFilaOffline = function () {
-        const colab = (document.getElementById('offInputColab').value || '').trim();
-        const username = window.currentUser ? window.currentUser.username : 'Campo';
+    window.salvarEntregaAppEPI = function () {
+        const colab = (document.getElementById('epiInputColab').value || '').trim();
+        const user = window.currentUser ? window.currentUser.username : 'Campo';
         const agora = new Date().toISOString();
 
-        const registro = {
+        const fila = lerFilaCampo();
+        fila.push({
             id_local: 'OFF_' + Date.now(),
             created_at: agora,
             colaborador_nome: colab,
-            usuario_solicitante: username,
-            usuario_entregador: username,
-            assinatura_colab_base64: offHasColab && offCanvasColab ? offCanvasColab.toDataURL('image/png') : null,
-            assinatura_ent_base64: offHasEnt && offCanvasEnt ? offCanvasEnt.toDataURL('image/png') : null,
-            itens: [...itensEntregaOffline]
-        };
+            usuario_solicitante: user,
+            usuario_entregador: user,
+            assinatura_colab_base64: hasColab && cColab ? cColab.toDataURL('image/png') : null,
+            assinatura_ent_base64: hasEnt && cEnt ? cEnt.toDataURL('image/png') : null,
+            itens: [...itensNovaEntrega]
+        });
 
-        const fila = lerFilaOffline();
-        fila.push(registro);
-        salvarFilaOffline(fila);
-        fecharModalEntregaEpiOffline();
+        salvarFilaCampo(fila);
+        fecharModalAppEntregas('modalNovaEntregaEPI');
+        trocarAbaAppEntregas('offline');
 
         if (navigator.onLine) {
             Swal.fire({
-                title: 'Entrega Salva!',
-                text: 'Você está com internet agora. Deseja enviar para o banco de dados imediatamente?',
+                title: 'Entrega Registrada!',
+                text: 'Você está com internet. Deseja enviar para o banco de dados agora?',
                 icon: 'success',
                 showCancelButton: true,
-                confirmButtonText: 'Sim, Sincronizar',
+                confirmButtonText: 'Sim, Enviar',
                 cancelButtonText: 'Depois'
-            }).then(res => {
-                if (res.isConfirmed) sincronizarEntregasOffline();
-            });
+            }).then(r => { if (r.isConfirmed) sincronizarEntregasOffline(); });
         } else {
-            Swal.fire('Salvo no Aparelho!', 'A entrega foi gravada offline. Assim que pegar internet, clique em Sincronizar.', 'success');
+            Swal.fire('Salvo no Celular!', 'Quando pegar internet, toque em Sincronizar.', 'success');
         }
     };
 
     // ==================== SINCRONIZAR COM SUPABASE ====================
     window.sincronizarEntregasOffline = async function () {
-        const fila = lerFilaOffline();
+        const fila = lerFilaCampo();
         if (fila.length === 0) return;
+        if (!navigator.onLine) return Swal.fire('Sem Internet', 'Aguarde o sinal de internet voltar para sincronizar.', 'warning');
 
-        if (!navigator.onLine) {
-            Swal.fire('Sem Internet', 'Aguarde recuperar o sinal de internet para sincronizar.', 'warning');
-            return;
-        }
-
-        Swal.fire({ title: 'Sincronizando...', text: `Enviando ${fila.length} entrega(s) de campo para o banco...`, allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+        Swal.fire({ title: 'Sincronizando...', text: `Enviando ${fila.length} entrega(s)...`, allowOutsideClick: false, didOpen: () => Swal.showLoading() });
 
         const restantes = [];
         let enviadas = 0;
 
         for (const reg of fila) {
             try {
-                let colabUrl = null;
-                let entUrl = null;
-                const pastaColab = reg.colaborador_nome.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, '_').toUpperCase();
+                let colabUrl = null, entUrl = null;
+                const pasta = reg.colaborador_nome.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, '_').toUpperCase();
 
                 if (reg.assinatura_colab_base64) {
-                    const arq = `${pastaColab}/sig_colab_off_${Date.now()}_${Math.floor(Math.random() * 1000)}.png`;
-                    const { error } = await window.supabaseClient.storage.from('assinaturas').upload(arq, base64ParaBlobOffline(reg.assinatura_colab_base64, 'image/png'), { contentType: 'image/png' });
+                    const arq = `${pasta}/sig_colab_off_${Date.now()}_${Math.floor(Math.random() * 1000)}.png`;
+                    const { error } = await window.supabaseClient.storage.from('assinaturas').upload(arq, base64ParaBlob(reg.assinatura_colab_base64, 'image/png'), { contentType: 'image/png' });
                     colabUrl = !error ? window.supabaseClient.storage.from('assinaturas').getPublicUrl(arq).data.publicUrl : reg.assinatura_colab_base64;
                 }
-
                 if (reg.assinatura_ent_base64) {
-                    const arq = `${pastaColab}/sig_ent_off_${Date.now()}_${Math.floor(Math.random() * 1000)}.png`;
-                    const { error } = await window.supabaseClient.storage.from('assinaturas').upload(arq, base64ParaBlobOffline(reg.assinatura_ent_base64, 'image/png'), { contentType: 'image/png' });
+                    const arq = `${pasta}/sig_ent_off_${Date.now()}_${Math.floor(Math.random() * 1000)}.png`;
+                    const { error } = await window.supabaseClient.storage.from('assinaturas').upload(arq, base64ParaBlob(reg.assinatura_ent_base64, 'image/png'), { contentType: 'image/png' });
                     entUrl = !error ? window.supabaseClient.storage.from('assinaturas').getPublicUrl(arq).data.publicUrl : reg.assinatura_ent_base64;
                 }
 
                 for (const item of reg.itens) {
-                    let payloadReq = {
+                    let payload = {
                         peca_id: Number(item.peca_id),
                         quantidade: item.quantidade,
                         colaborador_nome: reg.colaborador_nome,
@@ -544,16 +543,13 @@
                         assinatura_entregador_url: entUrl,
                         created_at: reg.created_at
                     };
-                    if (typeof window.injetarFilial === 'function') {
-                        payloadReq = window.injetarFilial(payloadReq);
-                    }
+                    if (typeof window.injetarFilial === 'function') payload = window.injetarFilial(payload);
 
-                    const { data: inserted, error: errIns } = await window.supabaseClient
+                    const { data: ins, error: errIns } = await window.supabaseClient
                         .from('almoxarifado_requisicoes')
-                        .insert([payloadReq])
+                        .insert([payload])
                         .select('id')
                         .single();
-
                     if (errIns) throw errIns;
 
                     await db.addMovimentacao({
@@ -564,55 +560,31 @@
                         usuario: reg.usuario_entregador,
                         data_movimentacao: reg.created_at,
                         setor_destino: 'Colaborador: ' + reg.colaborador_nome,
-                        nota_fiscal: `RM-RH #${inserted ? inserted.id : 'OFF'} (Campo)`
+                        nota_fiscal: `RM-RH #${ins ? ins.id : 'OFF'} (Campo)`
                     });
                 }
-
                 enviadas++;
             } catch (err) {
-                console.error('[Offline] Falha ao sincronizar registro:', reg.id_local, err);
+                console.error('[AppEntregas] Falha sync:', err);
                 restantes.push(reg);
             }
         }
 
-        salvarFilaOffline(restantes);
-        if (typeof carregarDadosEntregas === 'function') {
-            await carregarDadosEntregas();
-        }
+        salvarFilaCampo(restantes);
+        await carregarFilaOnlineApp();
 
         if (restantes.length === 0) {
-            Swal.fire('Sincronização Concluída!', `${enviadas} entrega(s) enviada(s) ao banco de dados com sucesso.`, 'success');
+            Swal.fire('Sincronizado!', `${enviadas} entrega(s) enviada(s) com sucesso.`, 'success');
         } else {
-            Swal.fire('Sincronização Parcial', `${enviadas} enviada(s) e ${restantes.length} ainda pendente(s). Tente novamente com sinal estável.`, 'warning');
+            Swal.fire('Envio Parcial', `${enviadas} enviada(s) e ${restantes.length} pendente(s).`, 'warning');
         }
     };
-
-    // ==================== INICIALIZAÇÃO AUTOMÁTICA ====================
-    const renderOriginal = window.renderizarAlmoxarifadoEntregas;
-    window.renderizarAlmoxarifadoEntregas = async function () {
-        injetarInterfaceOffline();
-        if (navigator.onLine && typeof renderOriginal === 'function') {
-            await renderOriginal();
-        }
-    };
-
-    // Caso o script carregue depois do HTML já estar na tela
-    setTimeout(injetarInterfaceOffline, 300);
 
     window.addEventListener('online', () => {
-        atualizarBarraOffline();
-        const fila = lerFilaOffline();
-        if (fila.length > 0 && window.Swal) {
-            Swal.fire({
-                toast: true,
-                position: 'top-end',
-                icon: 'info',
-                title: `Internet voltou! ${fila.length} entrega(s) aguardando sincronização.`,
-                showConfirmButton: false,
-                timer: 4000
-            });
+        atualizarStatusRedeUI();
+        if (lerFilaCampo().length > 0 && window.Swal) {
+            Swal.fire({ toast: true, position: 'top-end', icon: 'info', title: 'Internet voltou! Toque em Sincronizar.', showConfirmButton: false, timer: 4000 });
         }
     });
-
-    window.addEventListener('offline', atualizarBarraOffline);
+    window.addEventListener('offline', atualizarStatusRedeUI);
 })();
