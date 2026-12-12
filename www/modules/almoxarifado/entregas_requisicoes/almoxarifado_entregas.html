@@ -12,17 +12,17 @@
         margin: 0 auto;
     }
 
-    /* Faixa Superior: Rede + Botão Baixar Campo */
+    /* Faixa Superior: Rede + Botões Rápidos */
     .app-status-strip {
         display: flex;
         align-items: center;
         justify-content: space-between;
-        gap: 10px;
+        gap: 8px;
         background: linear-gradient(145deg, rgba(30, 41, 59, 0.9), rgba(15, 23, 42, 0.9));
         border: 1px solid rgba(148, 163, 184, 0.16);
         border-radius: 16px;
         padding: 10px 12px;
-        margin-bottom: 12px;
+        margin-bottom: 10px;
     }
     .app-status-left {
         display: flex;
@@ -64,17 +64,64 @@
         color: #60a5fa;
         border: 1px solid rgba(59, 130, 246, 0.35);
         border-radius: 12px;
-        padding: 8px 12px;
-        font-size: 0.75rem;
+        padding: 8px 11px;
+        font-size: 0.74rem;
         font-weight: 800;
         display: inline-flex;
         align-items: center;
-        gap: 6px;
+        gap: 5px;
         cursor: pointer;
         flex-shrink: 0;
         transition: transform 0.12s ease;
     }
     .app-chip-download:active { transform: scale(0.95); }
+
+    /* Botão Destaque Entrega Expressa QR */
+    .app-express-banner {
+        width: 100%;
+        border: 1px solid rgba(245, 158, 11, 0.45);
+        background: linear-gradient(135deg, rgba(245, 158, 11, 0.2), rgba(217, 119, 6, 0.12));
+        border-radius: 16px;
+        padding: 12px 14px;
+        margin-bottom: 12px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        cursor: pointer;
+        text-align: left;
+        transition: transform 0.12s ease;
+    }
+    .app-express-banner:active { transform: scale(0.98); }
+    .app-express-left {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+    }
+    .app-express-icon {
+        width: 40px;
+        height: 40px;
+        border-radius: 12px;
+        background: #f59e0b;
+        color: #0f172a;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.25rem;
+        flex-shrink: 0;
+    }
+    .app-express-banner strong {
+        display: block;
+        color: #fef3c7;
+        font-size: 0.9rem;
+        font-weight: 800;
+    }
+    .app-express-banner span {
+        display: block;
+        color: #fcd34d;
+        font-size: 0.72rem;
+        margin-top: 1px;
+    }
 
     /* Banner de Sincronização Pendente */
     .app-sync-banner {
@@ -110,7 +157,7 @@
         display: grid;
         grid-template-columns: repeat(3, 1fr);
         gap: 8px;
-        margin-bottom: 14px;
+        margin-bottom: 12px;
     }
     .app-kpi-pill {
         background: #1e293b;
@@ -337,10 +384,7 @@
         white-space: nowrap;
     }
 
-    .app-card-actions {
-        display: flex;
-        gap: 8px;
-    }
+    .app-card-actions { display: flex; gap: 8px; }
     .app-card-action-btn {
         flex: 1;
         padding: 11px 12px;
@@ -500,6 +544,7 @@
         justify-content: center;
         gap: 8px;
     }
+    .app-btn-full:disabled { opacity: 0.45; cursor: not-allowed; }
     .app-btn-sm {
         padding: 7px 12px;
         border: none;
@@ -548,6 +593,39 @@
         border-radius: 10px;
         touch-action: none;
     }
+
+    /* Câmera Expressa Mobile */
+    .app-qr-box {
+        display: none;
+        background: #0f172a;
+        border: 1px solid #334155;
+        border-radius: 16px;
+        padding: 12px;
+        margin-bottom: 12px;
+        text-align: center;
+    }
+    .app-qr-reader {
+        width: 100%;
+        max-width: 340px;
+        margin: 0 auto;
+        border-radius: 12px;
+        overflow: hidden;
+    }
+    .app-exp-item {
+        background: #0f172a;
+        border: 1px solid #334155;
+        border-radius: 12px;
+        padding: 10px 12px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        margin-bottom: 8px;
+    }
+    .app-exp-item.checked {
+        border-color: #10b981;
+        background: rgba(16, 185, 129, 0.12);
+    }
 </style>
 
 <div class="app-ent-wrap">
@@ -557,13 +635,25 @@
             <span id="appNetDot" class="app-status-dot"></span>
             <div class="app-status-text">
                 <strong id="appNetLabel">Online</strong>
-                <span id="appCacheInfo">Baixe os dados antes de ir p/ campo</span>
+                <span id="appCacheInfo">Sincronizando dados para uso offline...</span>
             </div>
         </div>
         <button type="button" class="app-chip-download" onclick="baixarDadosCampoOffline()">
             <i class="fas fa-cloud-download-alt"></i> Baixar Campo
         </button>
     </div>
+
+    <!-- Atalho Destaque: Entrega Expressa (QR Code / O.S.) -->
+    <button type="button" class="app-express-banner" onclick="abrirEntregaExpressaApp()">
+        <div class="app-express-left">
+            <div class="app-express-icon"><i class="fas fa-qrcode"></i></div>
+            <div>
+                <strong>Entrega Expressa (QR Code)</strong>
+                <span>Ler O.S. e dar baixa rápida nas peças</span>
+            </div>
+        </div>
+        <i class="fas fa-chevron-right" style="color:#fbbf24;"></i>
+    </button>
 
     <!-- Banner de Sincronização -->
     <div id="appSyncBanner" class="app-sync-banner">
@@ -631,6 +721,71 @@
     <button type="button" class="app-fab" onclick="abrirModalNovaEntregaEPI()">
         <i class="fas fa-plus"></i> Nova Entrega EPI
     </button>
+</div>
+
+<!-- BOTTOM SHEET: ENTREGA EXPRESSA (QR CODE + CÂMERA) -->
+<div id="modalEntregaExpressaApp" class="app-modal">
+    <div class="app-modal-sheet">
+        <div class="app-sheet-handle"></div>
+        <div class="app-modal-head">
+            <h3><i class="fas fa-qrcode" style="color:#fbbf24;"></i> Entrega Expressa (QR)</h3>
+            <button type="button" class="app-modal-close" onclick="fecharModalAppEntregas('modalEntregaExpressaApp')">&times;</button>
+        </div>
+
+        <!-- Câmera QR / Barras -->
+        <div id="appQrBox" class="app-qr-box">
+            <div id="appQrLabel" style="font-size:0.82rem; font-weight:700; color:#60a5fa; margin-bottom:8px;">Aponte para o código...</div>
+            <div id="appQrReader" class="app-qr-reader"></div>
+            <button type="button" class="app-btn-sm" style="background:#475569; margin-top:10px;" onclick="pararCameraExpressa()">
+                <i class="fas fa-times"></i> Fechar Câmera
+            </button>
+        </div>
+
+        <!-- Passo 1: O.S. -->
+        <div class="app-field">
+            <label>1. Ler QR Code ou digitar Nº da O.S.</label>
+            <div style="display:flex; gap:8px;">
+                <input type="text" id="appExpInputOS" class="app-input" placeholder="Ex: OS-2323 ou 2323" onkeyup="if(event.key==='Enter') processarLeituraOSApp(this.value)" autocomplete="off">
+                <button type="button" class="app-btn-sm" style="background:#3b82f6; padding:0 14px;" onclick="iniciarCameraExpressa('OS')" title="Ler QR da O.S.">
+                    <i class="fas fa-camera fa-lg"></i>
+                </button>
+                <button type="button" class="app-btn-sm" style="background:#10b981; padding:0 12px;" onclick="processarLeituraOSApp(document.getElementById('appExpInputOS').value)" title="Buscar O.S.">
+                    <i class="fas fa-search"></i>
+                </button>
+            </div>
+        </div>
+
+        <!-- Resumo da O.S. Carregada -->
+        <div id="appExpResumoOS" style="display:none; background:rgba(59,130,246,0.14); border:1px solid rgba(59,130,246,0.35); border-radius:12px; padding:10px 12px; margin-bottom:12px;">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+                <strong id="appExpOsNum" style="color:#60a5fa; font-size:0.95rem;">O.S #---</strong>
+                <span id="appExpOsPlaca" style="color:#f8fafc; font-weight:800; font-size:0.85rem;">---</span>
+            </div>
+            <div id="appExpOsMec" style="color:#fbbf24; font-size:0.76rem; margin-top:2px;">Mecânico: ---</div>
+        </div>
+
+        <!-- Passo 2: Peça -->
+        <div class="app-field">
+            <label>2. Bipar Código da Peça (ou marcar abaixo)</label>
+            <div style="display:flex; gap:8px;">
+                <input type="text" id="appExpInputPeca" class="app-input" placeholder="Aguardando O.S..." disabled onkeyup="if(event.key==='Enter') processarLeituraPecaApp(this.value)" autocomplete="off">
+                <button type="button" id="appExpBtnCamPeca" class="app-btn-sm" style="background:#10b981; padding:0 14px;" disabled onclick="iniciarCameraExpressa('PECA')" title="Ler código da peça">
+                    <i class="fas fa-barcode fa-lg"></i>
+                </button>
+            </div>
+        </div>
+
+        <!-- Lista de Peças da O.S. -->
+        <div id="appExpListaPecas" style="margin-bottom:14px;">
+            <div style="text-align:center; color:#64748b; font-size:0.82rem; padding:18px 8px;">
+                Leia o QR Code ou digite o número da O.S. acima para carregar as peças pendentes.
+            </div>
+        </div>
+
+        <button type="button" id="appExpBtnConfirmar" class="app-btn-full" style="background:#10b981;" disabled onclick="confirmarEntregaExpressaApp()">
+            <i class="fas fa-check-double"></i> Confirmar Baixa das Peças
+        </button>
+    </div>
 </div>
 
 <!-- BOTTOM SHEET: SEPARAR E ENTREGAR ITEM DA FILA -->

@@ -1,4 +1,4 @@
-// ==================== modules/almoxarifado/entregas_requisicoes/almoxarifado_entregas.js (APP MOBILE NATIVO - OFFLINE COMPLETO) ====================
+// ==================== modules/almoxarifado/entregas_requisicoes/almoxarifado_entregas.js (APP MOBILE NATIVO + QR EXPRESSO + OFFLINE) ====================
 (function () {
     const KEY_CACHE_CAMPO = 'serranalog_epi_offline_cache_v2';
     const KEY_CACHE_REQS = 'serranalog_entregas_reqs_cache_v1';
@@ -16,6 +16,12 @@
     let grupoFilaAtual = null;
     let itensAprovadosFilaPendenteSig = [];
     let operacaoFilaOfflinePendente = null;
+
+    // Entrega Expressa (QR Code)
+    let itensExpressosApp = [];
+    let html5QrScannerApp = null;
+    let modoCameraExpressa = null;
+    let bloqueioLeituraQr = false;
 
     // Nova Entrega EPI (Offline)
     let itensNovaEntrega = [];
@@ -143,7 +149,6 @@
 
     // ==================== INICIALIZAÇÃO ====================
     window.renderizarAlmoxarifadoEntregas = async function () {
-        // 1. Carrega imediatamente o que já está salvo no telefone (abre instantâneo mesmo offline)
         const cacheCampo = lerCacheCampo();
         const cacheReqs = lerCacheRequisicoes();
         if (cacheCampo.pecas && cacheCampo.pecas.length > 0) {
@@ -158,7 +163,6 @@
         atualizarAbasUI();
         renderizarCardsEntregas();
 
-        // 2. Se estiver online, sincroniza tudo automaticamente em segundo plano (sem precisar clicar em Baixar)
         if (navigator.onLine) {
             await carregarFilaOnlineApp(true);
         }
@@ -213,7 +217,7 @@
         if (banner) banner.style.display = fila.length > 0 ? 'flex' : 'none';
     }
 
-    // ==================== BAIXAR DADOS MANUALMENTE (FORÇAR ATUALIZAÇÃO OFFLINE) ====================
+    // ==================== BAIXAR DADOS MANUALMENTE ====================
     window.baixarDadosCampoOffline = async function () {
         if (!navigator.onLine) {
             Swal.fire('Sem Internet', 'Conecte-se à internet para atualizar o pacote offline. Você ainda pode entregar os pedidos já salvos no telefone.', 'info');
@@ -239,7 +243,7 @@
         }
     };
 
-    // ==================== CARREGAR FILA ONLINE + AUTO-CACHE COMPLETO ====================
+    // ==================== CARREGAR FILA ONLINE + AUTO-CACHE ====================
     async function carregarFilaOnlineApp(atualizarColaboradores = false) {
         if (!navigator.onLine || !window.supabaseClient) return;
 
@@ -248,7 +252,6 @@
             const pecasMapeadas = mapearPecasParaCache(todasPecas);
             pecasOnline = pecasMapeadas;
 
-            // Busca requisições pendentes e recentes (Colaborador/EPI + Oficina/O.S.)
             let qColab = window.supabaseClient.from('almoxarifado_requisicoes').select('*').order('id', { ascending: false }).limit(100);
             if (typeof window.aplicarFiltroFilial === 'function') qColab = window.aplicarFiltroFilial(qColab);
             const { data: reqsColab } = await qColab;
@@ -282,7 +285,6 @@
             });
             unificadas.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
 
-            // Aplica status de entregas já feitas offline que ainda aguardam sincronização
             const filaPendenteEnvio = lerFilaCampo();
             const idsJaBaixadosOffline = new Map();
             filaPendenteEnvio.forEach(op => {
@@ -298,10 +300,8 @@
                 return statusOffline ? { ...r, status: statusOffline } : r;
             });
 
-            // Salva automaticamente as requisições no telefone
             salvarCacheRequisicoes(requisicoesOnline);
 
-            // Atualiza cache de peças e colaboradores automaticamente
             const cacheAnterior = lerCacheCampo();
             let colaboradoresLista = cacheAnterior.colaboradores || [];
 
@@ -363,6 +363,296 @@
         return Object.values(map);
     }
 
+    // ==================== ENTREGA EXPRESSA (QR CODE + CÂMERA NATIVA) ====================
+    window.abrirEntregaExpressaApp = function () {
+        pararCameraExpressa();
+        itensExpressosApp = [];
+
+        const inpOS = document.getElementById('appExpInputOS');
+        const inpPeca = document.getElementById('appExpInputPeca');
+        const btnCamPeca = document.getElementById('appExpBtnCamPeca');
+        const btnConf = document.getElementById('appExpBtnConfirmar');
+        const resumo = document.getElementById('appExpResumoOS');
+        const lista = document.getElementById('appExpListaPecas');
+
+        if (inpOS) { inpOS.value = ''; inpOS.disabled = false; }
+        if (inpPeca) { inpPeca.value = ''; inpPeca.disabled = true; inpPeca.placeholder = 'Aguardando O.S...'; }
+        if (btnCamPeca) btnCamPeca.disabled = true;
+        if (btnConf) btnConf.disabled = true;
+        if (resumo) resumo.style.display = 'none';
+        if (lista) {
+            lista.innerHTML = '<div style="text-align:center; color:#64748b; font-size:0.82rem; padding:18px 8px;">Leia o QR Code ou digite o número da O.S. acima para carregar as peças pendentes.</div>';
+        }
+
+        document.getElementById('modalEntregaExpressaApp').style.display = 'flex';
+    };
+
+    window.iniciarCameraExpressa = async function (modo) {
+        if (typeof Html5Qrcode === 'undefined') {
+            Swal.fire('Leitor Indisponível', 'Biblioteca de câmera não carregada. Digite o código manualmente.', 'warning');
+            return;
+        }
+
+        await pararCameraExpressa();
+        modoCameraExpressa = modo;
+        bloqueioLeituraQr = false;
+
+        const box = document.getElementById('appQrBox');
+        const lbl = document.getElementById('appQrLabel');
+        if (lbl) lbl.innerText = modo === 'OS' ? 'Aponte a câmera para o QR Code da O.S.' : 'Aponte a câmera para o código de barras da Peça';
+        if (box) box.style.display = 'block';
+
+        try {
+            html5QrScannerApp = new Html5Qrcode('appQrReader');
+            await html5QrScannerApp.start(
+                { facingMode: 'environment' },
+                { fps: 10, qrbox: { width: 230, height: 230 } },
+                (decodedText) => {
+                    if (bloqueioLeituraQr) return;
+                    bloqueioLeituraQr = true;
+                    setTimeout(() => { bloqueioLeituraQr = false; }, 1600);
+
+                    if (modoCameraExpressa === 'OS') {
+                        pararCameraExpressa();
+                        processarLeituraOSApp(decodedText);
+                    } else {
+                        processarLeituraPecaApp(decodedText);
+                    }
+                }
+            );
+        } catch (err) {
+            console.error('[QR Express]', err);
+            pararCameraExpressa();
+            Swal.fire('Câmera', 'Não foi possível abrir a câmera. Verifique a permissão do aplicativo ou digite o número.', 'warning');
+        }
+    };
+
+    window.pararCameraExpressa = async function () {
+        const box = document.getElementById('appQrBox');
+        if (box) box.style.display = 'none';
+        if (html5QrScannerApp) {
+            try {
+                await html5QrScannerApp.stop();
+                await html5QrScannerApp.clear();
+            } catch (e) {}
+            html5QrScannerApp = null;
+        }
+    };
+
+    window.processarLeituraOSApp = async function (valorLido) {
+        const val = String(valorLido || '').trim().toUpperCase();
+        const osIdStr = val.replace('OS-', '').replace(/^0+/, '').trim();
+        const inpOS = document.getElementById('appExpInputOS');
+        if (inpOS) inpOS.value = val;
+
+        if (!osIdStr || !/^\d+$/.test(osIdStr)) {
+            Swal.fire({ toast: true, position: 'top-end', icon: 'error', title: 'Código de O.S. inválido', showConfirmButton: false, timer: 2000 });
+            return;
+        }
+
+        const numeroLido = parseInt(osIdStr, 10);
+        let idsReais = [String(numeroLido)];
+        let osInfoObj = null;
+
+        if (navigator.onLine && window.supabaseClient) {
+            Swal.fire({ title: 'Buscando O.S...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+            try {
+                const { data: osData } = await window.supabaseClient
+                    .from('ordens_servico')
+                    .select('id, numero_os, placa')
+                    .or(`id.eq.${numeroLido},numero_os.eq.${numeroLido}`);
+
+                if (osData && osData.length > 0) {
+                    idsReais = osData.map(o => String(o.id));
+                    osInfoObj = osData[0];
+                }
+                await carregarFilaOnlineApp(false);
+            } finally {
+                Swal.close();
+            }
+        }
+
+        const pendentes = requisicoesOnline.filter(r =>
+            r.source_table === 'os_pecas_utilizadas' &&
+            (idsReais.includes(String(r.os_id)) || String(r.numero_os) === String(numeroLido)) &&
+            (!r.status || r.status === 'Pendente')
+        );
+
+        if (pendentes.length === 0) {
+            Swal.fire('Sem Pedidos Pendentes', `A O.S. #${numeroLido} não possui peças pendentes de entrega.`, 'warning');
+            return;
+        }
+
+        itensExpressosApp = pendentes.map(req => {
+            const p = pecasOnline.find(x => String(x.id) === String(req.peca_id));
+            const est = p ? parseFloat(p.quantidade || 0) : 0;
+            return {
+                ...req,
+                peca_nome: p ? p.nome : `Peça #${req.peca_id}`,
+                peca_codigo: p ? (p.codigo || 'S/N') : 'S/N',
+                peca_local: p ? (p.localizacao || 'S/N') : 'S/N',
+                estoque_atual: est,
+                falta_estoque: est < parseFloat(req.quantidade || 0),
+                checked: false
+            };
+        });
+
+        document.getElementById('appExpOsNum').innerText = `O.S #${osInfoObj ? (osInfoObj.numero_os || osInfoObj.id) : numeroLido}`;
+        document.getElementById('appExpOsPlaca').innerText = pendentes[0].placa || (osInfoObj ? osInfoObj.placa : 'Oficina') || 'Oficina';
+        document.getElementById('appExpOsMec').innerText = `Mecânico: ${pendentes[0].mecanico_responsavel || pendentes[0].mecanico || '-'}`;
+        document.getElementById('appExpResumoOS').style.display = 'block';
+
+        const inpPeca = document.getElementById('appExpInputPeca');
+        if (inpPeca) { inpPeca.disabled = false; inpPeca.placeholder = 'Bipe ou digite o código da peça...'; }
+        document.getElementById('appExpBtnCamPeca').disabled = false;
+
+        renderizarListaExpressaApp();
+    };
+
+    window.processarLeituraPecaApp = function (valorLido) {
+        const val = String(valorLido || '').trim().toUpperCase();
+        if (!val) return;
+
+        const idx = itensExpressosApp.findIndex(i => !i.checked && String(i.peca_codigo).toUpperCase() === val);
+        if (idx === -1) {
+            const jaMarcado = itensExpressosApp.some(i => i.checked && String(i.peca_codigo).toUpperCase() === val);
+            Swal.fire({
+                toast: true, position: 'top-end',
+                icon: jaMarcado ? 'info' : 'error',
+                title: jaMarcado ? 'Peça já conferida!' : 'Peça não está nesta O.S.',
+                showConfirmButton: false, timer: 2000
+            });
+        } else if (itensExpressosApp[idx].falta_estoque) {
+            Swal.fire('Sem Saldo', `Estoque insuficiente para ${itensExpressosApp[idx].peca_nome}.`, 'error');
+        } else {
+            itensExpressosApp[idx].checked = true;
+            Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: `Confirmada: ${itensExpressosApp[idx].peca_nome}`, showConfirmButton: false, timer: 1600 });
+            renderizarListaExpressaApp();
+            if (itensExpressosApp.every(i => i.checked || i.falta_estoque)) {
+                pararCameraExpressa();
+            }
+        }
+
+        const inpPeca = document.getElementById('appExpInputPeca');
+        if (inpPeca) inpPeca.value = '';
+    };
+
+    window.toggleItemExpressoApp = function (idx) {
+        const item = itensExpressosApp[idx];
+        if (!item) return;
+        if (!item.checked && item.falta_estoque) {
+            Swal.fire('Sem Saldo', `Saldo disponível: ${item.estoque_atual}.`, 'error');
+            return;
+        }
+        item.checked = !item.checked;
+        renderizarListaExpressaApp();
+    };
+
+    function renderizarListaExpressaApp() {
+        const box = document.getElementById('appExpListaPecas');
+        const btnConf = document.getElementById('appExpBtnConfirmar');
+        if (!box) return;
+
+        box.innerHTML = itensExpressosApp.map((item, idx) => `
+            <div class="app-exp-item ${item.checked ? 'checked' : ''}" onclick="toggleItemExpressoApp(${idx})">
+                <div style="min-width:0;">
+                    <strong style="color:#f8fafc; font-size:0.86rem; display:block;">${item.peca_nome}</strong>
+                    <small style="color:#60a5fa; font-family:monospace;">${item.peca_codigo}</small>
+                    <small style="color:#94a3b8;"> • Local: ${item.peca_local} • Qtd: <b style="color:#fff;">${item.quantidade}</b></small>
+                    ${item.falta_estoque ? `<div style="color:#f87171; font-size:0.72rem; font-weight:700;">Sem saldo (${item.estoque_atual})</div>` : ''}
+                </div>
+                <div style="flex-shrink:0;">
+                    ${item.checked
+                        ? '<i class="fas fa-check-circle fa-lg" style="color:#10b981;"></i>'
+                        : '<i class="far fa-circle fa-lg" style="color:#64748b;"></i>'}
+                </div>
+            </div>
+        `).join('');
+
+        if (btnConf) btnConf.disabled = !itensExpressosApp.some(i => i.checked);
+    }
+
+    window.confirmarEntregaExpressaApp = async function () {
+        const marcados = itensExpressosApp.filter(i => i.checked);
+        if (marcados.length === 0) return;
+
+        const btn = document.getElementById('appExpBtnConfirmar');
+        btn.disabled = true;
+        btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Processando...';
+
+        const username = window.currentUser ? window.currentUser.username : 'Almoxarifado';
+        const agora = new Date().toISOString();
+
+        // Modo Offline: salva baixa na fila local
+        if (!navigator.onLine) {
+            const itensOff = marcados.map(req => ({
+                id: req.id,
+                source_table: 'os_pecas_utilizadas',
+                peca_id: req.peca_id,
+                nome: req.peca_nome,
+                unidade: 'UN',
+                quantidade: req.quantidade,
+                valor_unitario: req.valor_unitario || 0,
+                decisao: 'Aprovado',
+                placa: req.placa || 'Oficina',
+                os_id: req.os_id,
+                numero_os: req.numero_os || req.os_id
+            }));
+
+            const fila = lerFilaCampo();
+            fila.push({
+                tipo: 'BAIXA_FILA_EXISTENTE',
+                id_local: 'OFF_QR_' + Date.now(),
+                created_at: agora,
+                titulo: `O.S #${marcados[0].numero_os || marcados[0].os_id} (QR)`,
+                colaborador_nome: `O.S #${marcados[0].numero_os || marcados[0].os_id}`,
+                usuario_entregador: username,
+                itens: itensOff
+            });
+            salvarFilaCampo(fila);
+            aplicarBaixaNoCacheLocal(itensOff);
+            fecharModalAppEntregas('modalEntregaExpressaApp');
+            renderizarCardsEntregas();
+            Swal.fire('Salvo Offline!', 'Baixa da O.S. gravada no celular. Envie quando voltar o sinal.', 'success');
+            btn.disabled = false;
+            btn.innerHTML = '<i class="fas fa-check-double"></i> Confirmar Baixa das Peças';
+            return;
+        }
+
+        try {
+            for (const req of marcados) {
+                await window.supabaseClient.from('os_pecas_utilizadas').update({
+                    status: 'Aprovado',
+                    usuario_entregador: username,
+                    data_assinatura: agora
+                }).eq('id', req.id);
+
+                const p = pecasOnline.find(x => String(x.id) === String(req.peca_id));
+                await db.addMovimentacao({
+                    peca_id: req.peca_id,
+                    tipo: 'saida',
+                    quantidade: req.quantidade,
+                    valor_unitario: req.valor_unitario || (p ? p.preco_medio : 0),
+                    usuario: username,
+                    data_movimentacao: agora,
+                    cavalo: req.placa || 'Oficina',
+                    os_id: req.os_id,
+                    nota_fiscal: `O.S #${req.numero_os || req.os_id} (Expresso)`
+                });
+            }
+
+            fecharModalAppEntregas('modalEntregaExpressaApp');
+            Swal.fire('Baixa Concluída!', `${marcados.length} peça(s) baixada(s) na O.S. com sucesso.`, 'success');
+            await carregarFilaOnlineApp(false);
+        } catch (e) {
+            console.error('[QR Express] Erro:', e);
+            Swal.fire('Erro', 'Falha ao dar baixa nas peças.', 'error');
+        } finally {
+            btn.disabled = false;
+            btn.innerHTML = '<i class="fas fa-check-double"></i> Confirmar Baixa das Peças';
+        }
+    };
+
     // ==================== ABAS, FILTROS E CARDS ====================
     function atualizarAbasUI() {
         ['pendentes', 'offline', 'hoje'].forEach(aba => {
@@ -394,7 +684,6 @@
 
         const termo = (document.getElementById('appBuscaEntregas')?.value || '').trim().toLowerCase();
 
-        // ABA OFFLINE (Aguardando envio para o banco)
         if (abaAtivaApp === 'offline') {
             const fila = lerFilaCampo().filter(r => {
                 const titulo = (r.titulo || r.colaborador_nome || '').toLowerCase();
@@ -434,7 +723,6 @@
             return;
         }
 
-        // ABAS FILA E HOJE (FUNCIONAM ONLINE E OFFLINE COM CACHE LOCAL)
         const hojeStr = new Date().toLocaleDateString('pt-BR');
         let grupos = agruparOnline(requisicoesOnline);
 
@@ -508,7 +796,7 @@
         }).join('');
     };
 
-    // ==================== AÇÃO DA FILA (FUNCIONA ONLINE E OFFLINE) ====================
+    // ==================== AÇÃO DA FILA (ONLINE E OFFLINE) ====================
     window.abrirAvaliacaoFilaApp = function (idx) {
         const grupo = gruposVisiveisCache[idx];
         if (!grupo) return;
@@ -592,7 +880,6 @@
         const username = window.currentUser ? window.currentUser.username : 'Almoxarifado';
         const agora = new Date().toISOString();
 
-        // ===== MODO OFFLINE: SALVA A BAIXA DA FILA NO APARELHO =====
         if (!navigator.onLine) {
             try {
                 const itensOffline = [];
@@ -660,7 +947,6 @@
             return;
         }
 
-        // ===== MODO ONLINE: ENVIA DIRETO PARA O SUPABASE =====
         const aprovados = [];
         try {
             for (let i = 0; i < pendentes.length; i++) {
@@ -754,7 +1040,6 @@
         btn.disabled = true;
         btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Salvando...';
 
-        // Se for finalização de item da fila no modo OFFLINE
         if (operacaoFilaOfflinePendente) {
             try {
                 operacaoFilaOfflinePendente.assinatura_colab_base64 = fhasColab && fcColab ? fcColab.toDataURL('image/png') : null;
@@ -776,7 +1061,6 @@
             return;
         }
 
-        // Modo ONLINE normal
         try {
             const base = itensAprovadosFilaPendenteSig[0];
             const pasta = (base.colaborador_nome || 'COLAB').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, '_').toUpperCase();
@@ -928,6 +1212,9 @@
     };
 
     window.fecharModalAppEntregas = function (id) {
+        if (id === 'modalEntregaExpressaApp') {
+            pararCameraExpressa();
+        }
         const el = document.getElementById(id);
         if (el) el.style.display = 'none';
     };
@@ -1136,7 +1423,6 @@
                 }
 
                 if (reg.tipo === 'BAIXA_FILA_EXISTENTE') {
-                    // Atualiza requisições já existentes que foram entregues/recusadas offline
                     for (const item of reg.itens) {
                         const tabela = item.source_table === 'almoxarifado_requisicoes' ? 'almoxarifado_requisicoes' : 'os_pecas_utilizadas';
 
@@ -1180,7 +1466,6 @@
                         }
                     }
                 } else {
-                    // NOVA_ENTREGA_EPI criada direto no campo
                     for (const item of reg.itens) {
                         let payload = {
                             peca_id: Number(item.peca_id),
