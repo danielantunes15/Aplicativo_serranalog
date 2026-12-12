@@ -1,40 +1,83 @@
 <style>
+    .app-ent-wrap, .app-ent-wrap * {
+        box-sizing: border-box;
+        -webkit-tap-highlight-color: transparent;
+    }
+
     .app-ent-wrap {
-        font-family: 'Inter', system-ui, sans-serif;
+        font-family: 'Inter', system-ui, -apple-system, sans-serif;
         color: #f8fafc;
-        padding: 12px 12px 90px 12px;
-        max-width: 680px;
+        padding: 10px 14px 110px 14px;
+        max-width: 600px;
         margin: 0 auto;
     }
 
-    /* Barra de Status Rede + Cache */
-    .app-net-bar {
+    /* Faixa Superior Discreta (Status Rede + Baixar p/ Campo) */
+    .app-status-strip {
         display: flex;
         align-items: center;
         justify-content: space-between;
         gap: 10px;
-        background: #1e293b;
-        border: 1px solid #334155;
-        border-radius: 14px;
-        padding: 10px 14px;
-        margin-bottom: 12px;
+        background: rgba(30, 41, 59, 0.75);
+        backdrop-filter: blur(10px);
+        border: 1px solid rgba(148, 163, 184, 0.14);
+        border-radius: 16px;
+        padding: 10px 12px;
+        margin-bottom: 14px;
     }
-    .app-net-pill {
+    .app-status-left {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        min-width: 0;
+    }
+    .app-status-dot {
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+        background: #10b981;
+        box-shadow: 0 0 10px #10b981;
+        flex-shrink: 0;
+    }
+    .app-status-dot.offline {
+        background: #ef4444;
+        box-shadow: 0 0 10px #ef4444;
+    }
+    .app-status-text {
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+    }
+    .app-status-text strong {
+        font-size: 0.8rem;
+        color: #f1f5f9;
+        font-weight: 700;
+    }
+    .app-status-text span {
+        font-size: 0.7rem;
+        color: #94a3b8;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+    .app-chip-download {
+        background: rgba(59, 130, 246, 0.16);
+        color: #60a5fa;
+        border: 1px solid rgba(59, 130, 246, 0.35);
+        border-radius: 12px;
+        padding: 8px 12px;
+        font-size: 0.76rem;
+        font-weight: 700;
         display: inline-flex;
         align-items: center;
         gap: 6px;
-        padding: 4px 10px;
-        border-radius: 999px;
-        font-size: 0.75rem;
-        font-weight: 700;
-        color: #fff;
-        white-space: nowrap;
+        cursor: pointer;
+        flex-shrink: 0;
+        transition: transform 0.12s ease, background 0.15s;
     }
-    .app-net-info {
-        font-size: 0.76rem;
-        color: #94a3b8;
-        text-align: right;
-        line-height: 1.3;
+    .app-chip-download:active {
+        transform: scale(0.95);
+        background: rgba(59, 130, 246, 0.28);
     }
 
     /* Banner de Sincronização Pendente */
@@ -43,206 +86,254 @@
         align-items: center;
         justify-content: space-between;
         gap: 10px;
-        background: rgba(245, 158, 11, 0.16);
-        border: 1px solid #f59e0b;
-        border-radius: 14px;
+        background: linear-gradient(135deg, rgba(245, 158, 11, 0.18), rgba(217, 119, 6, 0.08));
+        border: 1px solid rgba(245, 158, 11, 0.45);
+        border-radius: 16px;
         padding: 12px 14px;
-        margin-bottom: 12px;
+        margin-bottom: 14px;
     }
     .app-sync-banner strong {
         color: #fbbf24;
-        font-size: 0.88rem;
+        font-size: 0.84rem;
         display: block;
     }
     .app-sync-banner small {
         color: #fde68a;
-        font-size: 0.75rem;
+        font-size: 0.72rem;
     }
-
-    /* Botões de Ação Principal (Estilo App) */
-    .app-quick-grid {
-        display: grid;
-        grid-template-columns: 1fr 1fr;
-        gap: 10px;
-        margin-bottom: 14px;
-    }
-    .app-quick-btn {
+    .app-btn-sync {
+        background: #f59e0b;
+        color: #0f172a;
         border: none;
-        border-radius: 14px;
-        padding: 14px 12px;
-        display: flex;
-        flex-direction: column;
-        align-items: flex-start;
+        border-radius: 10px;
+        padding: 8px 12px;
+        font-size: 0.78rem;
+        font-weight: 800;
+        display: inline-flex;
+        align-items: center;
         gap: 6px;
         cursor: pointer;
-        text-align: left;
-        color: #fff;
-        font-weight: 700;
-        font-size: 0.88rem;
-        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
-        transition: transform 0.15s ease;
+        flex-shrink: 0;
     }
-    .app-quick-btn:active { transform: scale(0.97); }
-    .app-quick-btn i { font-size: 1.25rem; }
-    .app-quick-btn span { font-size: 0.72rem; font-weight: 500; opacity: 0.88; }
-    .btn-epi-primary { background: linear-gradient(135deg, #10b981, #059669); }
-    .btn-epi-download { background: linear-gradient(135deg, #3b82f6, #2563eb); }
 
-    /* Abas Segmentadas */
+    /* Barra de Busca Nativa (sem sobreposição de ícone) */
+    .app-search-bar {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        background: #1e293b;
+        border: 1px solid rgba(148, 163, 184, 0.18);
+        border-radius: 14px;
+        padding: 0 14px;
+        height: 46px;
+        margin-bottom: 14px;
+        transition: border-color 0.15s;
+    }
+    .app-search-bar:focus-within {
+        border-color: #38bdf8;
+    }
+    .app-search-bar i {
+        color: #64748b;
+        font-size: 0.95rem;
+        flex-shrink: 0;
+    }
+    .app-search-bar input {
+        flex: 1;
+        background: transparent;
+        border: none;
+        color: #f8fafc;
+        font-size: 0.9rem;
+        outline: none;
+        width: 100%;
+    }
+    .app-search-bar input::placeholder {
+        color: #64748b;
+    }
+
+    /* Abas Estilo iOS/Android Pill */
     .app-seg-tabs {
         display: grid;
         grid-template-columns: repeat(3, 1fr);
         background: #0f172a;
-        border: 1px solid #334155;
-        border-radius: 12px;
+        border: 1px solid rgba(148, 163, 184, 0.15);
+        border-radius: 14px;
         padding: 4px;
         gap: 4px;
-        margin-bottom: 12px;
+        margin-bottom: 16px;
     }
     .app-seg-tab {
         border: none;
         background: transparent;
         color: #94a3b8;
-        font-size: 0.78rem;
+        font-size: 0.8rem;
         font-weight: 700;
-        padding: 9px 6px;
-        border-radius: 9px;
+        padding: 10px 6px;
+        border-radius: 10px;
         cursor: pointer;
         display: flex;
         align-items: center;
         justify-content: center;
-        gap: 5px;
+        gap: 6px;
+        transition: all 0.18s ease;
     }
     .app-seg-tab.active {
         background: #1e293b;
-        color: #38bdf8;
-        box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
+        color: #f8fafc;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
     }
     .app-seg-badge {
         background: #ef4444;
         color: #fff;
         font-size: 0.68rem;
-        padding: 1px 6px;
+        font-weight: 800;
+        padding: 1px 7px;
         border-radius: 999px;
     }
 
-    /* Busca */
-    .app-search-box {
-        position: relative;
-        margin-bottom: 12px;
-    }
-    .app-search-box i {
-        position: absolute;
-        left: 14px;
-        top: 50%;
-        transform: translateY(-50%);
-        color: #64748b;
-    }
-    .app-search-box input {
-        width: 100%;
-        padding: 12px 14px 12px 40px;
-        background: #1e293b;
-        border: 1px solid #334155;
-        border-radius: 12px;
-        color: #fff;
-        font-size: 0.92rem;
-        outline: none;
-    }
-    .app-search-box input:focus { border-color: #38bdf8; }
-
-    /* Lista de Cards */
+    /* Cards Estilo App Nativo */
     .app-cards-list {
         display: flex;
         flex-direction: column;
-        gap: 10px;
+        gap: 12px;
     }
     .app-ent-card {
         background: #1e293b;
-        border: 1px solid #334155;
-        border-radius: 14px;
+        border: 1px solid rgba(148, 163, 184, 0.14);
+        border-radius: 18px;
         padding: 14px;
         display: flex;
         flex-direction: column;
-        gap: 10px;
+        gap: 12px;
+        box-shadow: 0 4px 14px rgba(0, 0, 0, 0.22);
+        transition: transform 0.12s ease, border-color 0.15s;
     }
-    .app-ent-card-top {
+    .app-ent-card.clickable {
+        cursor: pointer;
+    }
+    .app-ent-card.clickable:active {
+        transform: scale(0.985);
+        border-color: #38bdf8;
+    }
+    .app-card-head {
         display: flex;
-        justify-content: space-between;
-        align-items: flex-start;
-        gap: 8px;
+        align-items: center;
+        gap: 12px;
+    }
+    .app-avatar {
+        width: 42px;
+        height: 42px;
+        border-radius: 14px;
+        background: linear-gradient(135deg, #3b82f6, #1d4ed8);
+        color: #fff;
+        font-weight: 800;
+        font-size: 0.9rem;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+    }
+    .app-avatar.epi { background: linear-gradient(135deg, #10b981, #059669); }
+    .app-avatar.off { background: linear-gradient(135deg, #f59e0b, #d97706); }
+
+    .app-card-meta {
+        flex: 1;
+        min-width: 0;
     }
     .app-ent-title {
-        font-size: 0.95rem;
+        font-size: 0.92rem;
         font-weight: 800;
         color: #f8fafc;
         margin: 0;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
     }
     .app-ent-sub {
-        font-size: 0.78rem;
+        font-size: 0.74rem;
         color: #94a3b8;
         margin-top: 2px;
-    }
-    .app-ent-items {
-        background: #0f172a;
-        border-radius: 10px;
-        padding: 8px 10px;
-        font-size: 0.82rem;
-        color: #cbd5e1;
-        display: flex;
-        flex-direction: column;
-        gap: 4px;
-    }
-    .app-ent-item-row {
-        display: flex;
-        justify-content: space-between;
-        gap: 8px;
-    }
-    .app-ent-card-footer {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        gap: 8px;
     }
     .app-status-chip {
         padding: 4px 10px;
         border-radius: 999px;
-        font-size: 0.72rem;
-        font-weight: 700;
+        font-size: 0.7rem;
+        font-weight: 800;
         color: #fff;
+        flex-shrink: 0;
     }
-    .app-btn-full {
+
+    .app-ent-items {
+        background: rgba(15, 23, 42, 0.7);
+        border-radius: 12px;
+        padding: 10px 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+    }
+    .app-ent-item-row {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 8px;
+        font-size: 0.82rem;
+        color: #cbd5e1;
+    }
+    .app-ent-item-qty {
+        background: rgba(56, 189, 248, 0.14);
+        color: #38bdf8;
+        font-weight: 800;
+        font-size: 0.76rem;
+        padding: 2px 8px;
+        border-radius: 8px;
+        white-space: nowrap;
+    }
+
+    .app-card-action-btn {
         width: 100%;
-        padding: 12px 14px;
+        padding: 11px 14px;
         border: none;
-        border-radius: 10px;
-        font-weight: 700;
-        font-size: 0.88rem;
+        border-radius: 12px;
+        background: linear-gradient(135deg, #3b82f6, #2563eb);
         color: #fff;
-        cursor: pointer;
-        display: inline-flex;
+        font-weight: 700;
+        font-size: 0.86rem;
+        display: flex;
         align-items: center;
         justify-content: center;
         gap: 8px;
-    }
-    .app-btn-sm {
-        padding: 8px 12px;
-        border: none;
-        border-radius: 9px;
-        font-weight: 700;
-        font-size: 0.8rem;
-        color: #fff;
         cursor: pointer;
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
     }
+    .app-card-action-btn:active { opacity: 0.9; }
 
-    /* Modal Full-Screen Mobile */
+    /* Botão Flutuante (FAB) Nativo */
+    .app-fab {
+        position: fixed;
+        right: 16px;
+        bottom: 84px;
+        z-index: 900;
+        background: linear-gradient(135deg, #10b981, #059669);
+        color: #fff;
+        border: none;
+        border-radius: 999px;
+        padding: 14px 18px;
+        font-size: 0.88rem;
+        font-weight: 800;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        box-shadow: 0 10px 25px rgba(16, 185, 129, 0.42);
+        cursor: pointer;
+        transition: transform 0.15s ease;
+    }
+    .app-fab:active { transform: scale(0.94); }
+
+    /* Bottom Sheet Nativo */
     .app-modal {
         display: none;
         position: fixed;
         inset: 0;
-        background: rgba(2, 6, 23, 0.85);
+        background: rgba(2, 6, 23, 0.82);
+        backdrop-filter: blur(4px);
         z-index: 10050;
         align-items: flex-end;
         justify-content: center;
@@ -250,33 +341,43 @@
     .app-modal-sheet {
         background: #1e293b;
         width: 100%;
-        max-width: 640px;
+        max-width: 600px;
         max-height: 92vh;
         overflow-y: auto;
-        border-radius: 20px 20px 0 0;
-        padding: 18px 16px 26px 16px;
-        border-top: 1px solid #334155;
+        border-radius: 24px 24px 0 0;
+        padding: 12px 16px 28px 16px;
+        border-top: 1px solid rgba(148, 163, 184, 0.2);
+        animation: sheetUp 0.22s ease-out;
+    }
+    @keyframes sheetUp {
+        from { transform: translateY(40px); opacity: 0.5; }
+        to { transform: translateY(0); opacity: 1; }
+    }
+    .app-sheet-handle {
+        width: 42px;
+        height: 4px;
+        background: #475569;
+        border-radius: 999px;
+        margin: 0 auto 14px auto;
     }
     .app-modal-head {
         display: flex;
         justify-content: space-between;
         align-items: center;
         margin-bottom: 14px;
-        padding-bottom: 10px;
-        border-bottom: 1px solid #334155;
     }
     .app-modal-head h3 {
         margin: 0;
-        font-size: 1.08rem;
+        font-size: 1.05rem;
         font-weight: 800;
-        color: #34d399;
+        color: #f8fafc;
         display: flex;
         align-items: center;
         gap: 8px;
     }
     .app-modal-close {
-        background: #334155;
-        color: #f8fafc;
+        background: rgba(148, 163, 184, 0.16);
+        color: #cbd5e1;
         border: none;
         width: 34px;
         height: 34px;
@@ -284,12 +385,11 @@
         font-size: 1.1rem;
         cursor: pointer;
     }
-    .app-field {
-        margin-bottom: 12px;
-    }
+
+    .app-field { margin-bottom: 12px; }
     .app-field label {
         display: block;
-        font-size: 0.78rem;
+        font-size: 0.74rem;
         font-weight: 700;
         color: #94a3b8;
         margin-bottom: 6px;
@@ -297,15 +397,16 @@
     }
     .app-input {
         width: 100%;
-        padding: 12px;
+        padding: 12px 14px;
         background: #0f172a;
         border: 1px solid #334155;
-        border-radius: 10px;
+        border-radius: 12px;
         color: #fff;
-        font-size: 0.95rem;
+        font-size: 0.92rem;
         outline: none;
     }
     .app-input:focus { border-color: #10b981; }
+
     .app-dropdown {
         position: absolute;
         top: 100%;
@@ -315,23 +416,73 @@
         overflow-y: auto;
         background: #0f172a;
         border: 1px solid #38bdf8;
-        border-radius: 10px;
+        border-radius: 12px;
         z-index: 60;
         display: none;
         margin-top: 4px;
     }
     .app-dropdown-opt {
-        padding: 10px 12px;
+        padding: 11px 12px;
         border-bottom: 1px solid #1e293b;
         display: flex;
         justify-content: space-between;
         align-items: center;
         cursor: pointer;
-        font-size: 0.86rem;
+        font-size: 0.85rem;
     }
+
+    .app-btn-full {
+        width: 100%;
+        padding: 13px 14px;
+        border: none;
+        border-radius: 12px;
+        font-weight: 800;
+        font-size: 0.9rem;
+        color: #fff;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+    }
+    .app-btn-sm {
+        padding: 7px 12px;
+        border: none;
+        border-radius: 9px;
+        font-weight: 700;
+        font-size: 0.78rem;
+        color: #fff;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+    }
+
+    /* Item de Avaliação na Fila */
+    .app-eval-item {
+        background: #0f172a;
+        border: 1px solid #334155;
+        border-radius: 14px;
+        padding: 12px;
+        margin-bottom: 10px;
+    }
+    .app-eval-top {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        gap: 8px;
+        margin-bottom: 10px;
+    }
+    .app-eval-controls {
+        display: grid;
+        grid-template-columns: 90px 1fr;
+        gap: 8px;
+        align-items: center;
+    }
+
     .app-sig-box {
         background: #fff;
-        border-radius: 12px;
+        border-radius: 14px;
         padding: 10px;
         margin-bottom: 12px;
         text-align: center;
@@ -344,47 +495,43 @@
     }
     .app-sig-box canvas {
         width: 100%;
-        height: 155px;
+        height: 150px;
         border: 2px dashed #cbd5e1;
-        border-radius: 8px;
+        border-radius: 10px;
         touch-action: none;
     }
 </style>
 
 <div class="app-ent-wrap">
-    <!-- Status da Rede e Pacote Offline -->
-    <div class="app-net-bar">
-        <span id="appNetPill" class="app-net-pill" style="background:#10b981;">
-            <i class="fas fa-wifi"></i> Online
-        </span>
-        <div id="appCacheInfo" class="app-net-info">
-            Nenhum dado baixado para campo
+    <!-- Faixa Compacta de Rede + Download Campo -->
+    <div class="app-status-strip">
+        <div class="app-status-left">
+            <span id="appNetDot" class="app-status-dot"></span>
+            <div class="app-status-text">
+                <strong id="appNetLabel">Online</strong>
+                <span id="appCacheInfo">Toque em Baixar para usar no campo</span>
+            </div>
         </div>
+        <button type="button" class="app-chip-download" onclick="baixarDadosCampoOffline()">
+            <i class="fas fa-cloud-download-alt"></i> Baixar Campo
+        </button>
     </div>
 
-    <!-- Banner de Sincronização (aparece quando há entregas salvas offline) -->
+    <!-- Banner de Sincronização -->
     <div id="appSyncBanner" class="app-sync-banner">
         <div>
-            <strong><i class="fas fa-cloud-upload-alt"></i> <span id="appSyncCount">0</span> entrega(s) salva(s) offline</strong>
-            <small>Toque em sincronizar quando tiver internet</small>
+            <strong><i class="fas fa-cloud-upload-alt"></i> <span id="appSyncCount">0</span> entrega(s) offline</strong>
+            <small>Toque em Enviar quando pegar sinal</small>
         </div>
-        <button type="button" class="app-btn-sm" style="background:#f59e0b;" onclick="sincronizarEntregasOffline()">
-            <i class="fas fa-sync-alt"></i> Sincronizar
+        <button type="button" class="app-btn-sync" onclick="sincronizarEntregasOffline()">
+            <i class="fas fa-sync-alt"></i> Enviar
         </button>
     </div>
 
-    <!-- Ações Rápidas -->
-    <div class="app-quick-grid">
-        <button type="button" class="app-quick-btn btn-epi-primary" onclick="abrirModalNovaEntregaEPI()">
-            <i class="fas fa-hard-hat"></i>
-            Nova Entrega EPI
-            <span>Funciona offline no campo</span>
-        </button>
-        <button type="button" class="app-quick-btn btn-epi-download" onclick="baixarDadosCampoOffline()">
-            <i class="fas fa-cloud-download-alt"></i>
-            Baixar p/ Campo
-            <span>Salvar EPIs e colaboradores</span>
-        </button>
+    <!-- Busca Nativa -->
+    <div class="app-search-bar">
+        <i class="fas fa-search"></i>
+        <input type="text" id="appBuscaEntregas" oninput="renderizarCardsEntregas()" placeholder="Buscar colaborador, EPI, placa ou O.S...">
     </div>
 
     <!-- Abas -->
@@ -400,21 +547,70 @@
         </button>
     </div>
 
-    <!-- Busca -->
-    <div class="app-search-box">
-        <i class="fas fa-search"></i>
-        <input type="text" id="appBuscaEntregas" oninput="renderizarCardsEntregas()" placeholder="Buscar colaborador, EPI, placa ou O.S...">
-    </div>
-
     <!-- Lista de Cards -->
     <div id="listaEntregasMobile" class="app-cards-list"></div>
+
+    <!-- Botão Flutuante (FAB) Nova Entrega EPI -->
+    <button type="button" class="app-fab" onclick="abrirModalNovaEntregaEPI()">
+        <i class="fas fa-plus"></i> Nova Entrega EPI
+    </button>
 </div>
 
-<!-- MODAL NOVA ENTREGA EPI (CAMPO / OFFLINE) -->
+<!-- BOTTOM SHEET: SEPARAR E ENTREGAR ITEM DA FILA -->
+<div id="modalAvaliarFilaApp" class="app-modal">
+    <div class="app-modal-sheet">
+        <div class="app-sheet-handle"></div>
+        <div class="app-modal-head">
+            <h3><i class="fas fa-boxes" style="color:#38bdf8;"></i> Separar & Entregar</h3>
+            <button type="button" class="app-modal-close" onclick="fecharModalAppEntregas('modalAvaliarFilaApp')">&times;</button>
+        </div>
+
+        <div id="stepAvaliarItensFila">
+            <div style="background:#0f172a; border-radius:12px; padding:10px 12px; margin-bottom:14px;">
+                <div id="evalFilaTitulo" style="font-weight:800; color:#f8fafc; font-size:0.95rem;">---</div>
+                <div id="evalFilaSub" style="font-size:0.78rem; color:#94a3b8; margin-top:2px;">---</div>
+            </div>
+
+            <div id="evalFilaListaItens"></div>
+
+            <button type="button" id="btnConfirmarFilaApp" class="app-btn-full" style="background:#10b981; margin-top:10px;" onclick="confirmarSeparacaoFilaApp()">
+                <i class="fas fa-check"></i> Confirmar Entrega
+            </button>
+        </div>
+
+        <div id="stepAssinaturaFila" style="display:none;">
+            <div class="app-sig-box">
+                <p>1. Assinatura do Colaborador (Recebedor)</p>
+                <canvas id="filaCanvasColab" width="500" height="150"></canvas>
+                <div style="text-align:right; margin-top:6px;">
+                    <button type="button" class="app-btn-sm" style="background:#f59e0b;" onclick="limparCanvasFila('colab')">Limpar</button>
+                </div>
+            </div>
+
+            <div class="app-sig-box">
+                <p>2. Assinatura do Entregador</p>
+                <canvas id="filaCanvasEnt" width="500" height="150"></canvas>
+                <div style="text-align:right; margin-top:6px;">
+                    <button type="button" class="app-btn-sm" style="background:#f59e0b;" onclick="limparCanvasFila('ent')">Limpar</button>
+                </div>
+            </div>
+
+            <div style="display:grid; grid-template-columns:1fr 1.6fr; gap:10px;">
+                <button type="button" class="app-btn-full" style="background:#475569;" onclick="voltarStepFila()">Voltar</button>
+                <button type="button" id="btnFinalizarAssinaturaFila" class="app-btn-full" style="background:#10b981;" onclick="finalizarEntregaFilaAssinada()">
+                    <i class="fas fa-check-double"></i> Finalizar
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- BOTTOM SHEET: NOVA ENTREGA EPI (CAMPO / OFFLINE) -->
 <div id="modalNovaEntregaEPI" class="app-modal">
     <div class="app-modal-sheet">
+        <div class="app-sheet-handle"></div>
         <div class="app-modal-head">
-            <h3><i class="fas fa-hard-hat"></i> Entrega de EPI (Campo)</h3>
+            <h3><i class="fas fa-hard-hat" style="color:#34d399;"></i> Nova Entrega EPI (Campo)</h3>
             <button type="button" class="app-modal-close" onclick="fecharModalAppEntregas('modalNovaEntregaEPI')">&times;</button>
         </div>
 
@@ -431,9 +627,9 @@
                 <div id="epiDropdownPecas" class="app-dropdown"></div>
             </div>
 
-            <div style="display:grid; grid-template-columns: 1fr 1.6fr; gap:10px; margin-bottom:14px;">
+            <div style="display:grid; grid-template-columns: 95px 1fr; gap:10px; margin-bottom:14px;">
                 <div>
-                    <label style="display:block; font-size:0.75rem; color:#94a3b8; font-weight:700; margin-bottom:4px;">QTD</label>
+                    <label style="display:block; font-size:0.72rem; color:#94a3b8; font-weight:700; margin-bottom:4px;">QTD</label>
                     <input type="number" id="epiInputQtd" class="app-input" value="1" min="1" step="1" style="text-align:center; font-weight:800;">
                 </div>
                 <div style="display:flex; align-items:flex-end;">
@@ -443,19 +639,19 @@
                 </div>
             </div>
 
-            <div id="epiListaItensSelecionados" class="app-ent-items" style="margin-bottom:16px; min-height:54px;">
-                <span style="color:#64748b; text-align:center; padding:8px;">Nenhum EPI adicionado ainda.</span>
+            <div id="epiListaItensSelecionados" class="app-ent-items" style="margin-bottom:16px; min-height:52px;">
+                <span style="color:#64748b; text-align:center; padding:6px; font-size:0.82rem;">Nenhum EPI adicionado ainda.</span>
             </div>
 
             <button type="button" class="app-btn-full" style="background:#10b981;" onclick="avancarAssinaturaAppEPI()">
-                <i class="fas fa-signature"></i> Ir para Assinaturas
+                <i class="fas fa-signature"></i> Colher Assinaturas
             </button>
         </div>
 
         <div id="stepAssinaturaEPI" style="display:none;">
             <div class="app-sig-box">
                 <p>1. Assinatura do Colaborador (Recebedor)</p>
-                <canvas id="appCanvasColab" width="500" height="160"></canvas>
+                <canvas id="appCanvasColab" width="500" height="150"></canvas>
                 <div style="text-align:right; margin-top:6px;">
                     <button type="button" class="app-btn-sm" style="background:#f59e0b;" onclick="limparCanvasApp('colab')">Limpar</button>
                 </div>
@@ -463,16 +659,14 @@
 
             <div class="app-sig-box">
                 <p>2. Assinatura do Entregador</p>
-                <canvas id="appCanvasEnt" width="500" height="160"></canvas>
+                <canvas id="appCanvasEnt" width="500" height="150"></canvas>
                 <div style="text-align:right; margin-top:6px;">
                     <button type="button" class="app-btn-sm" style="background:#f59e0b;" onclick="limparCanvasApp('ent')">Limpar</button>
                 </div>
             </div>
 
             <div style="display:grid; grid-template-columns:1fr 1.6fr; gap:10px;">
-                <button type="button" class="app-btn-full" style="background:#475569;" onclick="voltarDadosAppEPI()">
-                    <i class="fas fa-arrow-left"></i> Voltar
-                </button>
+                <button type="button" class="app-btn-full" style="background:#475569;" onclick="voltarDadosAppEPI()">Voltar</button>
                 <button type="button" class="app-btn-full" style="background:#10b981;" onclick="salvarEntregaAppEPI()">
                     <i class="fas fa-check"></i> Finalizar Entrega
                 </button>
