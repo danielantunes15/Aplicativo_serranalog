@@ -10,12 +10,13 @@ permissions:
   pages: write
   id-token: write
 
+concurrency:
+  group: "pages-and-apk"
+  cancel-in-progress: false
+
 jobs:
   build:
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - name: Baixar codigo
         uses: actions/checkout@v4
@@ -74,7 +75,7 @@ jobs:
           npm ci || npm install
           npx cap sync android
 
-      - name: Compactar pasta www e preparar pacote para GitHub Pages
+      - name: Compactar pasta www e preparar pacote OTA
         run: |
           cd www
           zip -r ../dist.zip .
@@ -83,12 +84,10 @@ jobs:
           cp dist.zip ota_publish/dist.zip
           cp www/version.json ota_publish/version.json
 
-      - name: Publicar pacote OTA no GitHub Pages
-        id: deployment
-        uses: actions/deploy-pages@v4
+      - name: Empacotar artefato do GitHub Pages
+        uses: actions/upload-pages-artifact@v3
         with:
-          artifact_name: github-pages
-          upload_path: ota_publish
+          path: ota_publish
 
       - name: Compilar APK
         run: |
@@ -113,3 +112,14 @@ jobs:
         with:
           name: serranalog-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
+
+  deploy-pages:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Publicar no GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
