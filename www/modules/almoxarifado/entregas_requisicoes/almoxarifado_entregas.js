@@ -1,18 +1,21 @@
 // ==================== modules/almoxarifado/entregas_requisicoes/almoxarifado_entregas.js (APP MOBILE NATIVO) ====================
 (function () {
-    const KEY_CACHE_CAMPO = 'serranalog_epi_offline_cache_v1';
+    const KEY_CACHE_CAMPO = 'serranalog_epi_offline_cache_v2';
     const KEY_FILA_CAMPO = 'serranalog_epi_offline_fila_v1';
 
     let abaAtivaApp = 'pendentes';
+    let origemFiltroApp = 'TODOS';
+    let categoriaEpiAtiva = 'EPI';
+
     let requisicoesOnline = [];
     let pecasOnline = [];
     let gruposVisiveisCache = [];
 
-    // Estado da avaliação de item da fila
+    // Avaliação de item da fila
     let grupoFilaAtual = null;
     let itensAprovadosFilaPendenteSig = [];
 
-    // Estado de Nova Entrega EPI (Offline)
+    // Nova Entrega EPI (Offline)
     let itensNovaEntrega = [];
     let pecaSelecionadaApp = null;
 
@@ -67,17 +70,33 @@
         return (partes[0][0] + partes[partes.length - 1][0]).toUpperCase();
     }
 
-    function ehProdutoEPI(peca) {
-        if (!peca) return false;
-        const campos = [
-            peca.categoria,
-            peca.tipo,
-            peca.grupo,
-            peca.subcategoria,
-            peca.classificacao
-        ].map(v => String(v || '').toUpperCase()).join(' ');
+    function extrairCategoriaPeca(p) {
+        const catBruta = (p.categoria || p.grupo || p.tipo || p.subcategoria || p.classificacao || '').toString().trim();
+        return catBruta || 'GERAL';
+    }
 
-        return campos.includes('EPI');
+    function ehItemEPI(p) {
+        if (!p) return false;
+        if (p.eh_epi === true || p.is_epi === true) return true;
+        if (p.ca && String(p.ca).trim() !== '') return true;
+        if (p.numero_ca && String(p.numero_ca).trim() !== '') return true;
+
+        const texto = [
+            p.categoria,
+            p.tipo,
+            p.grupo,
+            p.subcategoria,
+            p.classificacao,
+            p.localizacao
+        ].map(v => String(v || '').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')).join(' ');
+
+        return (
+            texto.includes('EPI') ||
+            texto.includes('E.P.I') ||
+            texto.includes('PROTECAO') ||
+            texto.includes('SEGURANCA') ||
+            texto.includes('UNIFORME')
+        );
     }
 
     // ==================== INICIALIZAÇÃO ====================
@@ -99,6 +118,7 @@
         const banner = document.getElementById('appSyncBanner');
         const syncCount = document.getElementById('appSyncCount');
         const badgeOff = document.getElementById('badgeOfflineApp');
+        const kpiOff = document.getElementById('kpiAppOffline');
         if (!dot) return;
 
         const online = navigator.onLine;
@@ -109,7 +129,8 @@
         if (info) {
             if (cache.atualizado_em) {
                 const dt = new Date(cache.atualizado_em).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
-                info.innerText = `Campo: ${dt} • ${cache.pecas.length} EPIs`;
+                const qtdEpis = cache.pecas.filter(p => p.is_epi).length;
+                info.innerText = `Campo: ${dt} • ${qtdEpis} EPIs (${cache.pecas.length} total)`;
             } else {
                 info.innerText = 'Baixe os dados antes de ir p/ campo';
             }
@@ -117,22 +138,22 @@
 
         const fila = lerFilaCampo();
         if (badgeOff) badgeOff.innerText = fila.length;
+        if (kpiOff) kpiOff.innerText = fila.length;
         if (syncCount) syncCount.innerText = fila.length;
         if (banner) banner.style.display = fila.length > 0 ? 'flex' : 'none';
     }
 
-    // ==================== BAIXAR DADOS PARA CAMPO (APENAS EPI) ====================
+    // ==================== BAIXAR DADOS PARA CAMPO ====================
     window.baixarDadosCampoOffline = async function () {
         if (!navigator.onLine) {
             Swal.fire('Sem Internet', 'Conecte-se à internet antes de baixar os dados para o campo.', 'warning');
             return;
         }
 
-        Swal.fire({ title: 'Baixando...', text: 'Salvando EPIs e colaboradores no aparelho.', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+        Swal.fire({ title: 'Baixando...', text: 'Salvando EPIs, categorias e colaboradores no aparelho.', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
 
         try {
             const todasPecas = (typeof db !== 'undefined' && db.getPecas) ? (await db.getPecas() || []) : [];
-            const apenasEpis = todasPecas.filter(ehProdutoEPI);
 
             let qColabs = window.supabaseClient
                 .from('rh_colaboradores')
@@ -145,21 +166,27 @@
             const { data: colabs, error } = await qColabs;
             if (error) throw error;
 
+            const pecasMapeadas = todasPecas.map(p => ({
+                id: p.id,
+                codigo: p.codigo || 'S/N',
+                nome: p.nome,
+                unidade: p.unidade || 'UN',
+                localizacao: p.localizacao || '',
+                categoria: extrairCategoriaPeca(p),
+                is_epi: ehItemEPI(p),
+                quantidade: parseFloat(p.quantidade || 0),
+                preco_medio: parseFloat(p.preco_medio || 0)
+            }));
+
             salvarCacheCampo({
                 atualizado_em: new Date().toISOString(),
-                pecas: apenasEpis.map(p => ({
-                    id: p.id,
-                    codigo: p.codigo || 'S/N',
-                    nome: p.nome,
-                    unidade: p.unidade || 'UN',
-                    quantidade: parseFloat(p.quantidade || 0),
-                    preco_medio: parseFloat(p.preco_medio || 0)
-                })),
+                pecas: pecasMapeadas,
                 colaboradores: (colabs || []).map(c => c.nome).filter(Boolean)
             });
 
+            const qtdEpis = pecasMapeadas.filter(p => p.is_epi).length;
             atualizarStatusRedeUI();
-            Swal.fire('Pronto para o Campo!', `${apenasEpis.length} EPI(s) e ${(colabs || []).length} colaboradores salvos offline.`, 'success');
+            Swal.fire('Pronto para o Campo!', `${qtdEpis} EPI(s) identificados (${pecasMapeadas.length} itens no catálogo) e ${(colabs || []).length} colaboradores salvos offline.`, 'success');
         } catch (e) {
             console.error('[AppEntregas] Erro ao baixar:', e);
             Swal.fire('Erro', 'Falha ao baixar dados: ' + (e.message || e), 'error');
@@ -180,15 +207,44 @@
             if (typeof window.aplicarFiltroFilial === 'function') qOS = window.aplicarFiltroFilial(qOS);
             const { data: reqsOS } = await qOS;
 
+            const mapaOS = {};
+            if (reqsOS && reqsOS.length > 0) {
+                const idsOS = [...new Set(reqsOS.map(r => r.os_id).filter(Boolean))];
+                if (idsOS.length > 0) {
+                    const { data: listaOS } = await window.supabaseClient
+                        .from('ordens_servico')
+                        .select('id, numero_os, placa')
+                        .in('id', idsOS);
+                    (listaOS || []).forEach(o => { mapaOS[String(o.id)] = o; });
+                }
+            }
+
             const unificadas = [];
             (reqsColab || []).forEach(r => unificadas.push({ ...r, source_table: 'almoxarifado_requisicoes' }));
-            (reqsOS || []).forEach(r => unificadas.push({ ...r, source_table: 'os_pecas_utilizadas' }));
+            (reqsOS || []).forEach(r => {
+                const infoOS = mapaOS[String(r.os_id)];
+                unificadas.push({
+                    ...r,
+                    numero_os: infoOS ? (infoOS.numero_os || r.os_id) : r.os_id,
+                    placa: infoOS ? (infoOS.placa || r.placa || '') : (r.placa || ''),
+                    source_table: 'os_pecas_utilizadas'
+                });
+            });
             unificadas.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
 
             requisicoesOnline = unificadas;
-            const pendentesCount = agruparOnline(requisicoesOnline).filter(g => g.status === 'Pendente').length;
+
+            const todosGrupos = agruparOnline(requisicoesOnline);
+            const hojeStr = new Date().toLocaleDateString('pt-BR');
+            const qtdPend = todosGrupos.filter(g => g.status === 'Pendente').length;
+            const qtdHoje = todosGrupos.filter(g => g.status === 'Aprovado' && g.data && new Date(g.data).toLocaleDateString('pt-BR') === hojeStr).length;
+
             const badgeFila = document.getElementById('badgeFilaApp');
-            if (badgeFila) badgeFila.innerText = pendentesCount;
+            const kpiPend = document.getElementById('kpiAppPendentes');
+            const kpiHoje = document.getElementById('kpiAppHoje');
+            if (badgeFila) badgeFila.innerText = qtdPend;
+            if (kpiPend) kpiPend.innerText = qtdPend;
+            if (kpiHoje) kpiHoje.innerText = qtdHoje;
 
             renderizarCardsEntregas();
         } catch (e) {
@@ -210,10 +266,10 @@
                     origem: r.source_table,
                     titulo: r.source_table === 'almoxarifado_requisicoes'
                         ? (r.colaborador_nome || 'Colaborador')
-                        : (r.centro_custo || `O.S #${r.os_id}`),
+                        : (r.centro_custo || `O.S #${r.numero_os || r.os_id} ${r.placa ? '• ' + r.placa : ''}`),
                     subtitulo: r.source_table === 'almoxarifado_requisicoes'
-                        ? `Solicitante: ${r.usuario_solicitante || '-'}`
-                        : `Mecânico: ${r.mecanico || '-'}`,
+                        ? `EPI / Colab • Solicitante: ${r.usuario_solicitante || '-'}`
+                        : `Oficina • Mecânico: ${r.mecanico_responsavel || r.mecanico || '-'}`,
                     status: r.status || 'Pendente',
                     itens: []
                 };
@@ -224,17 +280,28 @@
         return Object.values(map);
     }
 
-    // ==================== ABAS E CARDS ====================
+    // ==================== ABAS, FILTROS E CARDS ====================
     function atualizarAbasUI() {
         ['pendentes', 'offline', 'hoje'].forEach(aba => {
             const el = document.getElementById('seg-' + aba);
             if (el) el.classList.toggle('active', abaAtivaApp === aba);
         });
+        const chipsOrigem = document.getElementById('appChipsOrigem');
+        if (chipsOrigem) {
+            chipsOrigem.style.display = abaAtivaApp === 'offline' ? 'none' : 'flex';
+        }
     }
 
     window.trocarAbaAppEntregas = function (aba) {
         abaAtivaApp = aba;
         atualizarAbasUI();
+        renderizarCardsEntregas();
+    };
+
+    window.filtrarOrigemApp = function (origem, btn) {
+        origemFiltroApp = origem;
+        document.querySelectorAll('#appChipsOrigem .app-filter-chip').forEach(el => el.classList.remove('active'));
+        if (btn) btn.classList.add('active');
         renderizarCardsEntregas();
     };
 
@@ -295,29 +362,42 @@
             grupos = grupos.filter(g => g.data && new Date(g.data).toLocaleDateString('pt-BR') === hojeStr);
         }
 
+        if (origemFiltroApp !== 'TODOS') {
+            grupos = grupos.filter(g => g.origem === origemFiltroApp);
+        }
+
         if (termo) {
             grupos = grupos.filter(g =>
                 g.titulo.toLowerCase().includes(termo) ||
-                g.subtitulo.toLowerCase().includes(termo)
+                g.subtitulo.toLowerCase().includes(termo) ||
+                g.itens.some(item => {
+                    const p = pecasOnline.find(x => String(x.id) === String(item.peca_id));
+                    return p && (p.nome.toLowerCase().includes(termo) || (p.codigo || '').toLowerCase().includes(termo));
+                })
             );
         }
 
         gruposVisiveisCache = grupos;
 
         if (grupos.length === 0) {
-            container.innerHTML = `<div style="text-align:center; color:#64748b; padding:36px 12px; font-size:0.88rem;">Nenhuma requisição encontrada.</div>`;
+            container.innerHTML = `<div style="text-align:center; color:#64748b; padding:36px 12px; font-size:0.88rem;">Nenhuma requisição encontrada neste filtro.</div>`;
             return;
         }
 
         container.innerHTML = grupos.map((g, idx) => {
             const dt = g.data ? new Date(g.data).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '-';
-            const corStatus = g.status === 'Aprovado' ? '#10b981' : (g.status === 'Pendente' ? '#f59e0b' : '#64748b');
+            const corStatus = g.status === 'Aprovado' ? '#10b981' : (g.status === 'Pendente' ? '#f59e0b' : (g.status === 'Devolvido' ? '#64748b' : '#ef4444'));
             const isPendente = g.status === 'Pendente';
+            const isAprovado = g.status === 'Aprovado';
             const avatarClass = g.origem === 'almoxarifado_requisicoes' ? 'epi' : '';
 
             const itensHtml = g.itens.map(item => {
                 const p = pecasOnline.find(x => String(x.id) === String(item.peca_id));
-                return `<div class="app-ent-item-row"><span>${p ? p.nome : 'Item #' + item.peca_id}</span><span class="app-ent-item-qty">${item.quantidade}</span></div>`;
+                const loc = p && p.localizacao ? `<div><span class="app-loc-tag"><i class="fas fa-map-marker-alt"></i> ${p.localizacao}</span></div>` : '';
+                return `<div class="app-ent-item-row">
+                    <div>${p ? p.nome : 'Item #' + item.peca_id}${loc}</div>
+                    <span class="app-ent-item-qty">${item.quantidade}</span>
+                </div>`;
             }).join('');
 
             return `
@@ -332,14 +412,21 @@
                 </div>
                 <div class="app-ent-items">${itensHtml}</div>
                 ${isPendente ? `
-                <button type="button" class="app-card-action-btn" onclick="event.stopPropagation(); abrirAvaliacaoFilaApp(${idx})">
-                    <i class="fas fa-boxes"></i> Separar e Entregar
-                </button>` : ''}
+                <div class="app-card-actions">
+                    <button type="button" class="app-card-action-btn" onclick="event.stopPropagation(); abrirAvaliacaoFilaApp(${idx})">
+                        <i class="fas fa-boxes"></i> Separar e Entregar
+                    </button>
+                </div>` : (isAprovado ? `
+                <div class="app-card-actions">
+                    <button type="button" class="app-card-action-btn warn" onclick="event.stopPropagation(); estornarGrupoApp(${idx})">
+                        <i class="fas fa-undo"></i> Estornar / Devolver
+                    </button>
+                </div>` : '')}
             </div>`;
         }).join('');
     };
 
-    // ==================== AÇÃO AO CLICAR NA FILA (SEPARAR & ENTREGAR) ====================
+    // ==================== AÇÃO DA FILA (SEPARAR, APROVAR E ASSINAR) ====================
     window.abrirAvaliacaoFilaApp = function (idx) {
         const grupo = gruposVisiveisCache[idx];
         if (!grupo) return;
@@ -355,6 +442,7 @@
         listaEl.innerHTML = pendentes.map((req, i) => {
             const p = pecasOnline.find(x => String(x.id) === String(req.peca_id));
             const nome = p ? p.nome : `Item #${req.peca_id}`;
+            const loc = p && p.localizacao ? ` • Local: ${p.localizacao}` : '';
             const est = p ? parseFloat(p.quantidade || 0) : 0;
             const qtdPed = parseFloat(req.quantidade || 0);
             const semSaldo = est <= 0;
@@ -362,11 +450,9 @@
 
             return `
             <div class="app-eval-item">
-                <div class="app-eval-top">
-                    <div>
-                        <strong style="color:#f8fafc; font-size:0.88rem;">${nome}</strong><br>
-                        <small style="color:${est < qtdPed ? '#f87171' : '#34d399'}; font-weight:700;">Estoque: ${est} • Pedido: ${qtdPed}</small>
-                    </div>
+                <div>
+                    <strong style="color:#f8fafc; font-size:0.88rem;">${nome}</strong><br>
+                    <small style="color:${est < qtdPed ? '#f87171' : '#34d399'}; font-weight:700;">Estoque: ${est} • Pedido: ${qtdPed}${loc}</small>
                 </div>
                 <div class="app-eval-controls">
                     <input type="number" id="evalQtd_${i}" class="app-input" style="padding:8px; text-align:center; font-weight:800;" value="${qtdSug > 0 ? qtdSug : qtdPed}" min="0.01" max="${est}" ${semSaldo ? 'disabled' : ''}>
@@ -382,6 +468,21 @@
         document.getElementById('stepAvaliarItensFila').style.display = 'block';
         document.getElementById('stepAssinaturaFila').style.display = 'none';
         document.getElementById('modalAvaliarFilaApp').style.display = 'flex';
+    };
+
+    window.aprovarTodosFilaApp = function () {
+        if (!grupoFilaAtual) return;
+        const pendentes = grupoFilaAtual.itens.filter(i => !i.status || i.status === 'Pendente');
+        pendentes.forEach((req, i) => {
+            const p = pecasOnline.find(x => String(x.id) === String(req.peca_id));
+            const est = p ? parseFloat(p.quantidade || 0) : 0;
+            const sel = document.getElementById(`evalDec_${i}`);
+            const inp = document.getElementById(`evalQtd_${i}`);
+            if (sel && est > 0) {
+                sel.value = 'Aprovado';
+                if (inp && parseFloat(inp.value) > est) inp.value = est;
+            }
+        });
     };
 
     window.confirmarSeparacaoFilaApp = async function () {
@@ -430,10 +531,13 @@
                     if (req.source_table === 'almoxarifado_requisicoes') {
                         mov.setor_destino = 'Colaborador: ' + req.colaborador_nome;
                         mov.nota_fiscal = `RM-RH #${req.id}`;
+                    } else if (req.centro_custo) {
+                        mov.setor_destino = req.centro_custo;
+                        mov.nota_fiscal = `RM-Int #${req.id}`;
                     } else {
                         mov.cavalo = req.placa || 'Oficina';
                         mov.os_id = req.os_id;
-                        mov.nota_fiscal = `O.S #${req.os_id}`;
+                        mov.nota_fiscal = `O.S #${req.numero_os || req.os_id}`;
                     }
                     await db.addMovimentacao(mov);
                     aprovados.push({ ...req, quantidade: qtd });
@@ -524,7 +628,91 @@
         }
     };
 
-    // ==================== NOVA ENTREGA EPI (OFFLINE / CAMPO) ====================
+    // ==================== ESTORNO RÁPIDO NA ABA HOJE ====================
+    window.estornarGrupoApp = async function (idx) {
+        const grupo = gruposVisiveisCache[idx];
+        if (!grupo) return;
+        const aprovados = grupo.itens.filter(i => i.status === 'Aprovado');
+        if (aprovados.length === 0) return;
+
+        const { value: motivo, isConfirmed } = await Swal.fire({
+            title: 'Estornar Entrega?',
+            text: 'Informe o motivo para devolver os itens ao estoque:',
+            input: 'text',
+            inputPlaceholder: 'Ex: Item não utilizado, pedido duplicado...',
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonColor: '#ef4444',
+            confirmButtonText: 'Estornar',
+            cancelButtonText: 'Cancelar',
+            inputValidator: v => (!v || v.trim().length < 3) ? 'Informe um motivo válido!' : null
+        });
+        if (!isConfirmed) return;
+
+        try {
+            for (const req of aprovados) {
+                const p = pecasOnline.find(x => String(x.id) === String(req.peca_id));
+                const tabela = grupo.origem === 'almoxarifado_requisicoes' ? 'almoxarifado_requisicoes' : 'os_pecas_utilizadas';
+                await window.supabaseClient.from(tabela).update({ status: 'Devolvido' }).eq('id', req.id);
+                await db.addMovimentacao({
+                    peca_id: req.peca_id,
+                    tipo: 'entrada',
+                    quantidade: req.quantidade,
+                    valor_unitario: req.valor_unitario || (p ? p.preco_medio : 0),
+                    nota_fiscal: 'Estorno/Devolução',
+                    fornecedor: 'Devolução Interna',
+                    observacao: `Estorno App: ${motivo.trim()}`,
+                    usuario: window.currentUser ? window.currentUser.username : 'Sistema',
+                    data_movimentacao: new Date().toISOString()
+                });
+            }
+            Swal.fire('Estornado!', 'Itens devolvidos ao estoque.', 'success');
+            await carregarFilaOnlineApp();
+        } catch (e) {
+            console.error('[AppEntregas] Erro ao estornar:', e);
+            Swal.fire('Erro', 'Não foi possível concluir o estorno.', 'error');
+        }
+    };
+
+    // ==================== NOVA ENTREGA EPI (OFFLINE + CATEGORIAS DINÂMICAS) ====================
+    function renderizarChipsCategoriasEPI(cache) {
+        const box = document.getElementById('epiChipsCategorias');
+        if (!box) return;
+
+        const qtdEpi = cache.pecas.filter(p => p.is_epi).length;
+        const categoriasUnicas = [...new Set(cache.pecas.map(p => p.categoria).filter(Boolean))].sort();
+
+        // Se existirem EPIs detectados, inicia em EPI; senão, inicia em TODAS para nunca ficar vazio
+        if (categoriaEpiAtiva === 'EPI' && qtdEpi === 0) {
+            categoriaEpiAtiva = 'TODAS';
+        }
+
+        let html = '';
+        if (qtdEpi > 0) {
+            html += `<button type="button" class="app-filter-chip ${categoriaEpiAtiva === 'EPI' ? 'epi-active' : ''}" onclick="selecionarCategoriaEPI('EPI')">
+                <i class="fas fa-hard-hat"></i> EPI (${qtdEpi})
+            </button>`;
+        }
+        html += `<button type="button" class="app-filter-chip ${categoriaEpiAtiva === 'TODAS' ? 'active' : ''}" onclick="selecionarCategoriaEPI('TODAS')">
+            Todas (${cache.pecas.length})
+        </button>`;
+
+        categoriasUnicas.forEach(cat => {
+            const catEsc = cat.replace(/'/g, "\\'");
+            const ativa = categoriaEpiAtiva === cat ? 'active' : '';
+            html += `<button type="button" class="app-filter-chip ${ativa}" onclick="selecionarCategoriaEPI('${catEsc}')">${cat}</button>`;
+        });
+
+        box.innerHTML = html;
+    }
+
+    window.selecionarCategoriaEPI = function (cat) {
+        categoriaEpiAtiva = cat;
+        const cache = lerCacheCampo();
+        renderizarChipsCategoriasEPI(cache);
+        filtrarPecasAppEPI();
+    };
+
     window.abrirModalNovaEntregaEPI = function () {
         const cache = lerCacheCampo();
         if (!cache.pecas || cache.pecas.length === 0) {
@@ -534,6 +722,9 @@
 
         itensNovaEntrega = [];
         pecaSelecionadaApp = null;
+        categoriaEpiAtiva = cache.pecas.some(p => p.is_epi) ? 'EPI' : 'TODAS';
+
+        renderizarChipsCategoriasEPI(cache);
 
         document.getElementById('epiListaColabs').innerHTML = cache.colaboradores.map(n => `<option value="${n}">`).join('');
         document.getElementById('epiInputColab').value = '';
@@ -559,16 +750,30 @@
         const termo = (inp.value || '').trim().toLowerCase();
         pecaSelecionadaApp = null;
 
-        const lista = cache.pecas.filter(p =>
-            !termo || p.nome.toLowerCase().includes(termo) || p.codigo.toLowerCase().includes(termo)
-        ).slice(0, 25);
+        let base = cache.pecas;
+        if (categoriaEpiAtiva === 'EPI') {
+            base = base.filter(p => p.is_epi);
+        } else if (categoriaEpiAtiva !== 'TODAS') {
+            base = base.filter(p => p.categoria === categoriaEpiAtiva);
+        }
+
+        const lista = base.filter(p =>
+            !termo ||
+            p.nome.toLowerCase().includes(termo) ||
+            p.codigo.toLowerCase().includes(termo) ||
+            (p.categoria || '').toLowerCase().includes(termo)
+        ).slice(0, 30);
 
         dd.innerHTML = lista.length === 0
-            ? '<div style="padding:10px; color:#94a3b8; text-align:center;">Nenhum EPI encontrado.</div>'
+            ? '<div style="padding:10px; color:#94a3b8; text-align:center;">Nenhum produto encontrado nesta categoria.</div>'
             : lista.map(p => `
                 <div class="app-dropdown-opt" onclick="selecionarPecaAppEPI(${p.id})">
-                    <div><strong>${p.nome}</strong><br><small style="color:#60a5fa;">${p.codigo}</small></div>
-                    <span style="color:#34d399; font-weight:700;">${p.quantidade} ${p.unidade}</span>
+                    <div>
+                        <strong>${p.nome}</strong><br>
+                        <small style="color:#60a5fa;">${p.codigo}</small>
+                        <small style="color:#94a3b8; margin-left:6px;">• ${p.categoria}</small>
+                    </div>
+                    <span style="color:#34d399; font-weight:700; white-space:nowrap;">${p.quantidade} ${p.unidade}</span>
                 </div>`).join('');
         dd.style.display = 'block';
     };
@@ -583,7 +788,7 @@
     };
 
     window.adicionarItemAppEPI = function () {
-        if (!pecaSelecionadaApp) return Swal.fire('Atenção', 'Selecione um EPI da lista.', 'warning');
+        if (!pecaSelecionadaApp) return Swal.fire('Atenção', 'Selecione um item da lista.', 'warning');
         const qtd = parseFloat(document.getElementById('epiInputQtd').value || '0');
         if (isNaN(qtd) || qtd <= 0) return Swal.fire('Atenção', 'Informe uma quantidade válida.', 'warning');
 
@@ -615,7 +820,7 @@
         const box = document.getElementById('epiListaItensSelecionados');
         if (!box) return;
         if (itensNovaEntrega.length === 0) {
-            box.innerHTML = '<span style="color:#64748b; text-align:center; padding:6px; font-size:0.82rem;">Nenhum EPI adicionado ainda.</span>';
+            box.innerHTML = '<span style="color:#64748b; text-align:center; padding:6px; font-size:0.82rem;">Nenhum item adicionado ainda.</span>';
             return;
         }
         box.innerHTML = itensNovaEntrega.map((i, idx) => `
@@ -664,7 +869,7 @@
     window.avancarAssinaturaAppEPI = function () {
         const colab = (document.getElementById('epiInputColab').value || '').trim();
         if (!colab) return Swal.fire('Atenção', 'Informe o colaborador.', 'warning');
-        if (itensNovaEntrega.length === 0) return Swal.fire('Atenção', 'Adicione pelo menos um EPI.', 'warning');
+        if (itensNovaEntrega.length === 0) return Swal.fire('Atenção', 'Adicione pelo menos um item.', 'warning');
 
         document.getElementById('stepDadosEPI').style.display = 'none';
         document.getElementById('stepAssinaturaEPI').style.display = 'block';
