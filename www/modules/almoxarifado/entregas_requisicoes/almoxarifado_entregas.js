@@ -1,6 +1,7 @@
-// ==================== modules/almoxarifado/entregas_requisicoes/almoxarifado_entregas.js (APP MOBILE NATIVO) ====================
+// ==================== modules/almoxarifado/entregas_requisicoes/almoxarifado_entregas.js (APP MOBILE NATIVO - OFFLINE COMPLETO) ====================
 (function () {
     const KEY_CACHE_CAMPO = 'serranalog_epi_offline_cache_v2';
+    const KEY_CACHE_REQS = 'serranalog_entregas_reqs_cache_v1';
     const KEY_FILA_CAMPO = 'serranalog_epi_offline_fila_v1';
 
     let abaAtivaApp = 'pendentes';
@@ -14,6 +15,7 @@
     // Avaliação de item da fila
     let grupoFilaAtual = null;
     let itensAprovadosFilaPendenteSig = [];
+    let operacaoFilaOfflinePendente = null;
 
     // Nova Entrega EPI (Offline)
     let itensNovaEntrega = [];
@@ -23,11 +25,11 @@
     let cColab = null, ctxColab = null, drawColab = false, hasColab = false;
     let cEnt = null, ctxEnt = null, drawEnt = false, hasEnt = false;
 
-    // Canvas Fila Online
+    // Canvas Fila Online/Offline
     let fcColab = null, fctxColab = null, fdrawColab = false, fhasColab = false;
     let fcEnt = null, fctxEnt = null, fdrawEnt = false, fhasEnt = false;
 
-    // ==================== UTILITÁRIOS ====================
+    // ==================== STORAGE LOCAL ====================
     function lerCacheCampo() {
         try {
             return JSON.parse(localStorage.getItem(KEY_CACHE_CAMPO) || 'null') || {
@@ -41,7 +43,33 @@
     }
 
     function salvarCacheCampo(dados) {
-        localStorage.setItem(KEY_CACHE_CAMPO, JSON.stringify(dados));
+        try {
+            localStorage.setItem(KEY_CACHE_CAMPO, JSON.stringify(dados));
+        } catch (e) {
+            console.warn('[AppEntregas] Erro ao salvar cache de campo:', e);
+        }
+    }
+
+    function lerCacheRequisicoes() {
+        try {
+            return JSON.parse(localStorage.getItem(KEY_CACHE_REQS) || 'null') || {
+                atualizado_em: null,
+                requisicoes: []
+            };
+        } catch (e) {
+            return { atualizado_em: null, requisicoes: [] };
+        }
+    }
+
+    function salvarCacheRequisicoes(lista) {
+        try {
+            localStorage.setItem(KEY_CACHE_REQS, JSON.stringify({
+                atualizado_em: new Date().toISOString(),
+                requisicoes: lista || []
+            }));
+        } catch (e) {
+            console.warn('[AppEntregas] Erro ao salvar cache de requisições:', e);
+        }
     }
 
     function lerFilaCampo() {
@@ -99,17 +127,56 @@
         );
     }
 
+    function mapearPecasParaCache(lista) {
+        return (lista || []).map(p => ({
+            id: p.id,
+            codigo: p.codigo || 'S/N',
+            nome: p.nome,
+            unidade: p.unidade || 'UN',
+            localizacao: p.localizacao || '',
+            categoria: extrairCategoriaPeca(p),
+            is_epi: ehItemEPI(p),
+            quantidade: parseFloat(p.quantidade || 0),
+            preco_medio: parseFloat(p.preco_medio || 0)
+        }));
+    }
+
     // ==================== INICIALIZAÇÃO ====================
     window.renderizarAlmoxarifadoEntregas = async function () {
+        // 1. Carrega imediatamente o que já está salvo no telefone (abre instantâneo mesmo offline)
+        const cacheCampo = lerCacheCampo();
+        const cacheReqs = lerCacheRequisicoes();
+        if (cacheCampo.pecas && cacheCampo.pecas.length > 0) {
+            pecasOnline = cacheCampo.pecas;
+        }
+        if (cacheReqs.requisicoes && cacheReqs.requisicoes.length > 0) {
+            requisicoesOnline = cacheReqs.requisicoes;
+        }
+
         atualizarStatusRedeUI();
+        atualizarContadoresUI();
+        atualizarAbasUI();
+        renderizarCardsEntregas();
+
+        // 2. Se estiver online, sincroniza tudo automaticamente em segundo plano (sem precisar clicar em Baixar)
         if (navigator.onLine) {
-            await carregarFilaOnlineApp();
-        } else {
-            abaAtivaApp = 'offline';
-            atualizarAbasUI();
-            renderizarCardsEntregas();
+            await carregarFilaOnlineApp(true);
         }
     };
+
+    function atualizarContadoresUI() {
+        const todosGrupos = agruparOnline(requisicoesOnline);
+        const hojeStr = new Date().toLocaleDateString('pt-BR');
+        const qtdPend = todosGrupos.filter(g => g.status === 'Pendente').length;
+        const qtdHoje = todosGrupos.filter(g => g.status === 'Aprovado' && g.data && new Date(g.data).toLocaleDateString('pt-BR') === hojeStr).length;
+
+        const badgeFila = document.getElementById('badgeFilaApp');
+        const kpiPend = document.getElementById('kpiAppPendentes');
+        const kpiHoje = document.getElementById('kpiAppHoje');
+        if (badgeFila) badgeFila.innerText = qtdPend;
+        if (kpiPend) kpiPend.innerText = qtdPend;
+        if (kpiHoje) kpiHoje.innerText = qtdHoje;
+    }
 
     function atualizarStatusRedeUI() {
         const dot = document.getElementById('appNetDot');
@@ -123,16 +190,19 @@
 
         const online = navigator.onLine;
         dot.classList.toggle('offline', !online);
-        if (lbl) lbl.innerText = online ? 'Online' : 'Offline (Modo Campo)';
+        if (lbl) lbl.innerText = online ? 'Online (Auto-Cache)' : 'Offline (Modo Campo)';
 
         const cache = lerCacheCampo();
+        const cacheReqs = lerCacheRequisicoes();
+        const qtdPendentesSalvos = agruparOnline(cacheReqs.requisicoes || []).filter(g => g.status === 'Pendente').length;
+
         if (info) {
             if (cache.atualizado_em) {
                 const dt = new Date(cache.atualizado_em).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
                 const qtdEpis = cache.pecas.filter(p => p.is_epi).length;
-                info.innerText = `Campo: ${dt} • ${qtdEpis} EPIs (${cache.pecas.length} total)`;
+                info.innerText = `Salvo ${dt} • ${qtdPendentesSalvos} fila • ${qtdEpis} EPIs`;
             } else {
-                info.innerText = 'Baixe os dados antes de ir p/ campo';
+                info.innerText = 'Sincronizando dados para uso offline...';
             }
         }
 
@@ -143,67 +213,47 @@
         if (banner) banner.style.display = fila.length > 0 ? 'flex' : 'none';
     }
 
-    // ==================== BAIXAR DADOS PARA CAMPO ====================
+    // ==================== BAIXAR DADOS MANUALMENTE (FORÇAR ATUALIZAÇÃO OFFLINE) ====================
     window.baixarDadosCampoOffline = async function () {
         if (!navigator.onLine) {
-            Swal.fire('Sem Internet', 'Conecte-se à internet antes de baixar os dados para o campo.', 'warning');
+            Swal.fire('Sem Internet', 'Conecte-se à internet para atualizar o pacote offline. Você ainda pode entregar os pedidos já salvos no telefone.', 'info');
             return;
         }
 
-        Swal.fire({ title: 'Baixando...', text: 'Salvando EPIs, categorias e colaboradores no aparelho.', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+        Swal.fire({ title: 'Salvando tudo offline...', text: 'Baixando fila pendente, EPIs e colaboradores.', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
 
         try {
-            const todasPecas = (typeof db !== 'undefined' && db.getPecas) ? (await db.getPecas() || []) : [];
+            await carregarFilaOnlineApp(true);
+            const cache = lerCacheCampo();
+            const qtdEpis = cache.pecas.filter(p => p.is_epi).length;
+            const qtdPend = agruparOnline(requisicoesOnline).filter(g => g.status === 'Pendente').length;
 
-            let qColabs = window.supabaseClient
-                .from('rh_colaboradores')
-                .select('id, nome')
-                .eq('status', 'Ativo')
-                .order('nome');
-            if (typeof window.aplicarFiltroFilial === 'function') {
-                qColabs = window.aplicarFiltroFilial(qColabs);
-            }
-            const { data: colabs, error } = await qColabs;
-            if (error) throw error;
-
-            const pecasMapeadas = todasPecas.map(p => ({
-                id: p.id,
-                codigo: p.codigo || 'S/N',
-                nome: p.nome,
-                unidade: p.unidade || 'UN',
-                localizacao: p.localizacao || '',
-                categoria: extrairCategoriaPeca(p),
-                is_epi: ehItemEPI(p),
-                quantidade: parseFloat(p.quantidade || 0),
-                preco_medio: parseFloat(p.preco_medio || 0)
-            }));
-
-            salvarCacheCampo({
-                atualizado_em: new Date().toISOString(),
-                pecas: pecasMapeadas,
-                colaboradores: (colabs || []).map(c => c.nome).filter(Boolean)
-            });
-
-            const qtdEpis = pecasMapeadas.filter(p => p.is_epi).length;
-            atualizarStatusRedeUI();
-            Swal.fire('Pronto para o Campo!', `${qtdEpis} EPI(s) identificados (${pecasMapeadas.length} itens no catálogo) e ${(colabs || []).length} colaboradores salvos offline.`, 'success');
+            Swal.fire(
+                'Tudo Salvo no Telefone!',
+                `${qtdPend} pedido(s) pendente(s), ${qtdEpis} EPI(s) (${cache.pecas.length} itens) e ${cache.colaboradores.length} colaboradores prontos para uso sem internet.`,
+                'success'
+            );
         } catch (e) {
             console.error('[AppEntregas] Erro ao baixar:', e);
             Swal.fire('Erro', 'Falha ao baixar dados: ' + (e.message || e), 'error');
         }
     };
 
-    // ==================== CARREGAR FILA ONLINE ====================
-    async function carregarFilaOnlineApp() {
-        try {
-            pecasOnline = (typeof db !== 'undefined' && db.getPecas) ? (await db.getPecas() || []) : [];
-            if (!window.supabaseClient) return;
+    // ==================== CARREGAR FILA ONLINE + AUTO-CACHE COMPLETO ====================
+    async function carregarFilaOnlineApp(atualizarColaboradores = false) {
+        if (!navigator.onLine || !window.supabaseClient) return;
 
-            let qColab = window.supabaseClient.from('almoxarifado_requisicoes').select('*').order('id', { ascending: false }).limit(80);
+        try {
+            const todasPecas = (typeof db !== 'undefined' && db.getPecas) ? (await db.getPecas() || []) : [];
+            const pecasMapeadas = mapearPecasParaCache(todasPecas);
+            pecasOnline = pecasMapeadas;
+
+            // Busca requisições pendentes e recentes (Colaborador/EPI + Oficina/O.S.)
+            let qColab = window.supabaseClient.from('almoxarifado_requisicoes').select('*').order('id', { ascending: false }).limit(100);
             if (typeof window.aplicarFiltroFilial === 'function') qColab = window.aplicarFiltroFilial(qColab);
             const { data: reqsColab } = await qColab;
 
-            let qOS = window.supabaseClient.from('os_pecas_utilizadas').select('*').order('id', { ascending: false }).limit(80);
+            let qOS = window.supabaseClient.from('os_pecas_utilizadas').select('*').order('id', { ascending: false }).limit(100);
             if (typeof window.aplicarFiltroFilial === 'function') qOS = window.aplicarFiltroFilial(qOS);
             const { data: reqsOS } = await qOS;
 
@@ -232,30 +282,63 @@
             });
             unificadas.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
 
-            requisicoesOnline = unificadas;
+            // Aplica status de entregas já feitas offline que ainda aguardam sincronização
+            const filaPendenteEnvio = lerFilaCampo();
+            const idsJaBaixadosOffline = new Map();
+            filaPendenteEnvio.forEach(op => {
+                if (op.tipo === 'BAIXA_FILA_EXISTENTE' && Array.isArray(op.itens)) {
+                    op.itens.forEach(it => {
+                        idsJaBaixadosOffline.set(`${it.source_table}_${it.id}`, it.decisao);
+                    });
+                }
+            });
 
-            const todosGrupos = agruparOnline(requisicoesOnline);
-            const hojeStr = new Date().toLocaleDateString('pt-BR');
-            const qtdPend = todosGrupos.filter(g => g.status === 'Pendente').length;
-            const qtdHoje = todosGrupos.filter(g => g.status === 'Aprovado' && g.data && new Date(g.data).toLocaleDateString('pt-BR') === hojeStr).length;
+            requisicoesOnline = unificadas.map(r => {
+                const statusOffline = idsJaBaixadosOffline.get(`${r.source_table}_${r.id}`);
+                return statusOffline ? { ...r, status: statusOffline } : r;
+            });
 
-            const badgeFila = document.getElementById('badgeFilaApp');
-            const kpiPend = document.getElementById('kpiAppPendentes');
-            const kpiHoje = document.getElementById('kpiAppHoje');
-            if (badgeFila) badgeFila.innerText = qtdPend;
-            if (kpiPend) kpiPend.innerText = qtdPend;
-            if (kpiHoje) kpiHoje.innerText = qtdHoje;
+            // Salva automaticamente as requisições no telefone
+            salvarCacheRequisicoes(requisicoesOnline);
 
+            // Atualiza cache de peças e colaboradores automaticamente
+            const cacheAnterior = lerCacheCampo();
+            let colaboradoresLista = cacheAnterior.colaboradores || [];
+
+            if (atualizarColaboradores || colaboradoresLista.length === 0) {
+                let qColabs = window.supabaseClient
+                    .from('rh_colaboradores')
+                    .select('id, nome')
+                    .eq('status', 'Ativo')
+                    .order('nome');
+                if (typeof window.aplicarFiltroFilial === 'function') {
+                    qColabs = window.aplicarFiltroFilial(qColabs);
+                }
+                const { data: colabs } = await qColabs;
+                if (colabs) {
+                    colaboradoresLista = colabs.map(c => c.nome).filter(Boolean);
+                }
+            }
+
+            salvarCacheCampo({
+                atualizado_em: new Date().toISOString(),
+                pecas: pecasMapeadas,
+                colaboradores: colaboradoresLista
+            });
+
+            atualizarStatusRedeUI();
+            atualizarContadoresUI();
             renderizarCardsEntregas();
         } catch (e) {
-            console.warn('[AppEntregas] Erro ao carregar fila:', e);
+            console.warn('[AppEntregas] Erro ao atualizar online (mantendo cache local):', e);
+            atualizarContadoresUI();
             renderizarCardsEntregas();
         }
     }
 
     function agruparOnline(lista) {
         const map = {};
-        lista.forEach(r => {
+        (lista || []).forEach(r => {
             const chave = r.source_table === 'almoxarifado_requisicoes'
                 ? `${r.created_at}_${r.colaborador_nome}`
                 : `${r.created_at}_${r.os_id || r.centro_custo}`;
@@ -311,12 +394,12 @@
 
         const termo = (document.getElementById('appBuscaEntregas')?.value || '').trim().toLowerCase();
 
+        // ABA OFFLINE (Aguardando envio para o banco)
         if (abaAtivaApp === 'offline') {
-            const fila = lerFilaCampo().filter(r =>
-                !termo ||
-                r.colaborador_nome.toLowerCase().includes(termo) ||
-                r.itens.some(i => i.nome.toLowerCase().includes(termo))
-            );
+            const fila = lerFilaCampo().filter(r => {
+                const titulo = (r.titulo || r.colaborador_nome || '').toLowerCase();
+                return !termo || titulo.includes(termo) || (r.itens || []).some(i => (i.nome || '').toLowerCase().includes(termo));
+            });
 
             if (fila.length === 0) {
                 container.innerHTML = `<div style="text-align:center; color:#64748b; padding:36px 12px; font-size:0.88rem;">
@@ -328,16 +411,22 @@
 
             container.innerHTML = fila.map(reg => {
                 const dt = new Date(reg.created_at).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
-                const itensHtml = reg.itens.map(i => `<div class="app-ent-item-row"><span>${i.nome}</span><span class="app-ent-item-qty">${i.quantidade} ${i.unidade}</span></div>`).join('');
+                const titulo = reg.titulo || reg.colaborador_nome || 'Entrega Campo';
+                const tipoLabel = reg.tipo === 'BAIXA_FILA_EXISTENTE' ? 'Baixa da Fila (Offline)' : 'Nova Entrega EPI (Offline)';
+                const itensHtml = (reg.itens || []).map(i => `
+                    <div class="app-ent-item-row">
+                        <span>${i.nome || 'Item #' + i.peca_id}</span>
+                        <span class="app-ent-item-qty">${i.decisao === 'Recusado' ? 'Recusado' : `${i.quantidade} ${i.unidade || 'UN'}`}</span>
+                    </div>`).join('');
                 return `
                 <div class="app-ent-card">
                     <div class="app-card-head">
-                        <div class="app-avatar off">${obterIniciais(reg.colaborador_nome)}</div>
+                        <div class="app-avatar off">${obterIniciais(titulo)}</div>
                         <div class="app-card-meta">
-                            <h4 class="app-ent-title">${reg.colaborador_nome}</h4>
-                            <div class="app-ent-sub"><i class="far fa-clock"></i> ${dt} • Salvo no aparelho</div>
+                            <h4 class="app-ent-title">${titulo}</h4>
+                            <div class="app-ent-sub"><i class="far fa-clock"></i> ${dt} • ${tipoLabel}</div>
                         </div>
-                        <span class="app-status-chip" style="background:#f59e0b;">Offline</span>
+                        <span class="app-status-chip" style="background:#f59e0b;">Enviar</span>
                     </div>
                     <div class="app-ent-items">${itensHtml}</div>
                 </div>`;
@@ -345,14 +434,7 @@
             return;
         }
 
-        if (!navigator.onLine) {
-            container.innerHTML = `<div style="text-align:center; color:#94a3b8; padding:34px 12px; font-size:0.88rem;">
-                <i class="fas fa-wifi-slash fa-2x" style="margin-bottom:10px; color:#ef4444;"></i><br>
-                Sem internet. Use o botão <b>+ Nova Entrega EPI</b> abaixo para registrar no campo.
-            </div>`;
-            return;
-        }
-
+        // ABAS FILA E HOJE (FUNCIONAM ONLINE E OFFLINE COM CACHE LOCAL)
         const hojeStr = new Date().toLocaleDateString('pt-BR');
         let grupos = agruparOnline(requisicoesOnline);
 
@@ -414,9 +496,9 @@
                 ${isPendente ? `
                 <div class="app-card-actions">
                     <button type="button" class="app-card-action-btn" onclick="event.stopPropagation(); abrirAvaliacaoFilaApp(${idx})">
-                        <i class="fas fa-boxes"></i> Separar e Entregar
+                        <i class="fas fa-boxes"></i> ${navigator.onLine ? 'Separar e Entregar' : 'Entregar Offline'}
                     </button>
-                </div>` : (isAprovado ? `
+                </div>` : (isAprovado && navigator.onLine ? `
                 <div class="app-card-actions">
                     <button type="button" class="app-card-action-btn warn" onclick="event.stopPropagation(); estornarGrupoApp(${idx})">
                         <i class="fas fa-undo"></i> Estornar / Devolver
@@ -426,12 +508,13 @@
         }).join('');
     };
 
-    // ==================== AÇÃO DA FILA (SEPARAR, APROVAR E ASSINAR) ====================
+    // ==================== AÇÃO DA FILA (FUNCIONA ONLINE E OFFLINE) ====================
     window.abrirAvaliacaoFilaApp = function (idx) {
         const grupo = gruposVisiveisCache[idx];
         if (!grupo) return;
 
         grupoFilaAtual = grupo;
+        operacaoFilaOfflinePendente = null;
         const pendentes = grupo.itens.filter(i => !i.status || i.status === 'Pendente');
         if (pendentes.length === 0) return;
 
@@ -455,7 +538,7 @@
                     <small style="color:${est < qtdPed ? '#f87171' : '#34d399'}; font-weight:700;">Estoque: ${est} • Pedido: ${qtdPed}${loc}</small>
                 </div>
                 <div class="app-eval-controls">
-                    <input type="number" id="evalQtd_${i}" class="app-input" style="padding:8px; text-align:center; font-weight:800;" value="${qtdSug > 0 ? qtdSug : qtdPed}" min="0.01" max="${est}" ${semSaldo ? 'disabled' : ''}>
+                    <input type="number" id="evalQtd_${i}" class="app-input" style="padding:8px; text-align:center; font-weight:800;" value="${qtdSug > 0 ? qtdSug : qtdPed}" min="0.01" max="${est > 0 ? est : qtdPed}" ${semSaldo ? 'disabled' : ''}>
                     <select id="evalDec_${i}" class="app-input" style="padding:8px; font-weight:700;">
                         ${semSaldo ? '' : '<option value="Aprovado">✅ Entregar</option>'}
                         <option value="Recusado" ${semSaldo ? 'selected' : ''}>❌ Recusar</option>
@@ -485,6 +568,20 @@
         });
     };
 
+    function aplicarBaixaNoCacheLocal(itensProcessados) {
+        const mapaDecisao = new Map();
+        itensProcessados.forEach(it => mapaDecisao.set(`${it.source_table}_${it.id}`, it));
+
+        requisicoesOnline = requisicoesOnline.map(r => {
+            const proc = mapaDecisao.get(`${r.source_table}_${r.id}`);
+            if (!proc) return r;
+            return { ...r, status: proc.decisao, quantidade: proc.quantidade };
+        });
+
+        salvarCacheRequisicoes(requisicoesOnline);
+        atualizarContadoresUI();
+    }
+
     window.confirmarSeparacaoFilaApp = async function () {
         if (!grupoFilaAtual) return;
         const pendentes = grupoFilaAtual.itens.filter(i => !i.status || i.status === 'Pendente');
@@ -492,11 +589,80 @@
         btn.disabled = true;
         btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Processando...';
 
+        const username = window.currentUser ? window.currentUser.username : 'Almoxarifado';
+        const agora = new Date().toISOString();
+
+        // ===== MODO OFFLINE: SALVA A BAIXA DA FILA NO APARELHO =====
+        if (!navigator.onLine) {
+            try {
+                const itensOffline = [];
+                for (let i = 0; i < pendentes.length; i++) {
+                    const req = pendentes[i];
+                    const dec = document.getElementById(`evalDec_${i}`).value;
+                    if (dec === 'Pendente') continue;
+
+                    const p = pecasOnline.find(x => String(x.id) === String(req.peca_id));
+                    const qtd = parseFloat(document.getElementById(`evalQtd_${i}`).value) || parseFloat(req.quantidade);
+
+                    itensOffline.push({
+                        id: req.id,
+                        source_table: req.source_table,
+                        peca_id: req.peca_id,
+                        nome: p ? p.nome : `Item #${req.peca_id}`,
+                        unidade: p ? (p.unidade || 'UN') : 'UN',
+                        quantidade: qtd,
+                        valor_unitario: req.valor_unitario || (p ? p.preco_medio : 0),
+                        decisao: dec,
+                        colaborador_nome: req.colaborador_nome || grupoFilaAtual.titulo,
+                        centro_custo: req.centro_custo || null,
+                        placa: req.placa || 'Oficina',
+                        os_id: req.os_id || null,
+                        numero_os: req.numero_os || req.os_id || null
+                    });
+                }
+
+                if (itensOffline.length === 0) {
+                    fecharModalAppEntregas('modalAvaliarFilaApp');
+                    return;
+                }
+
+                const precisaAssinatura = itensOffline.some(x => x.decisao === 'Aprovado' && x.source_table === 'almoxarifado_requisicoes');
+                operacaoFilaOfflinePendente = {
+                    tipo: 'BAIXA_FILA_EXISTENTE',
+                    id_local: 'OFF_FILA_' + Date.now(),
+                    created_at: agora,
+                    titulo: grupoFilaAtual.titulo,
+                    colaborador_nome: grupoFilaAtual.titulo,
+                    usuario_entregador: username,
+                    assinatura_colab_base64: null,
+                    assinatura_ent_base64: null,
+                    itens: itensOffline
+                };
+
+                if (precisaAssinatura) {
+                    document.getElementById('stepAvaliarItensFila').style.display = 'none';
+                    document.getElementById('stepAssinaturaFila').style.display = 'block';
+                    setTimeout(() => { initCanvasFila(); limparCanvasFila('colab'); limparCanvasFila('ent'); }, 150);
+                } else {
+                    const fila = lerFilaCampo();
+                    fila.push(operacaoFilaOfflinePendente);
+                    salvarFilaCampo(fila);
+                    aplicarBaixaNoCacheLocal(itensOffline);
+                    operacaoFilaOfflinePendente = null;
+                    fecharModalAppEntregas('modalAvaliarFilaApp');
+                    renderizarCardsEntregas();
+                    Swal.fire('Salvo Offline!', 'A entrega foi gravada no aparelho. Quando voltar a internet, toque em Enviar.', 'success');
+                }
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = '<i class="fas fa-check"></i> Confirmar Entrega';
+            }
+            return;
+        }
+
+        // ===== MODO ONLINE: ENVIA DIRETO PARA O SUPABASE =====
         const aprovados = [];
         try {
-            const username = window.currentUser ? window.currentUser.username : 'Almoxarifado';
-            const agora = new Date().toISOString();
-
             for (let i = 0; i < pendentes.length; i++) {
                 const req = pendentes[i];
                 const dec = document.getElementById(`evalDec_${i}`).value;
@@ -554,7 +720,7 @@
             } else {
                 fecharModalAppEntregas('modalAvaliarFilaApp');
                 Swal.fire('Concluído!', 'Requisição atualizada com sucesso.', 'success');
-                await carregarFilaOnlineApp();
+                await carregarFilaOnlineApp(false);
             }
         } catch (e) {
             console.error('[AppEntregas] Erro ao processar fila:', e);
@@ -588,6 +754,29 @@
         btn.disabled = true;
         btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Salvando...';
 
+        // Se for finalização de item da fila no modo OFFLINE
+        if (operacaoFilaOfflinePendente) {
+            try {
+                operacaoFilaOfflinePendente.assinatura_colab_base64 = fhasColab && fcColab ? fcColab.toDataURL('image/png') : null;
+                operacaoFilaOfflinePendente.assinatura_ent_base64 = fhasEnt && fcEnt ? fcEnt.toDataURL('image/png') : null;
+
+                const fila = lerFilaCampo();
+                fila.push(operacaoFilaOfflinePendente);
+                salvarFilaCampo(fila);
+                aplicarBaixaNoCacheLocal(operacaoFilaOfflinePendente.itens);
+                operacaoFilaOfflinePendente = null;
+
+                fecharModalAppEntregas('modalAvaliarFilaApp');
+                renderizarCardsEntregas();
+                Swal.fire('Salvo no Celular!', 'Entrega e assinaturas gravadas offline. Quando voltar a internet, toque em Enviar.', 'success');
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = '<i class="fas fa-check-double"></i> Finalizar';
+            }
+            return;
+        }
+
+        // Modo ONLINE normal
         try {
             const base = itensAprovadosFilaPendenteSig[0];
             const pasta = (base.colaborador_nome || 'COLAB').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, '_').toUpperCase();
@@ -618,7 +807,7 @@
 
             fecharModalAppEntregas('modalAvaliarFilaApp');
             Swal.fire('Entrega Concluída!', 'Itens baixados e assinaturas salvas com sucesso.', 'success');
-            await carregarFilaOnlineApp();
+            await carregarFilaOnlineApp(false);
         } catch (e) {
             console.error('[AppEntregas] Erro assinatura fila:', e);
             Swal.fire('Erro', 'Não foi possível salvar as assinaturas.', 'error');
@@ -630,6 +819,7 @@
 
     // ==================== ESTORNO RÁPIDO NA ABA HOJE ====================
     window.estornarGrupoApp = async function (idx) {
+        if (!navigator.onLine) return Swal.fire('Sem Internet', 'Conecte-se à internet para estornar uma entrega.', 'warning');
         const grupo = gruposVisiveisCache[idx];
         if (!grupo) return;
         const aprovados = grupo.itens.filter(i => i.status === 'Aprovado');
@@ -667,7 +857,7 @@
                 });
             }
             Swal.fire('Estornado!', 'Itens devolvidos ao estoque.', 'success');
-            await carregarFilaOnlineApp();
+            await carregarFilaOnlineApp(false);
         } catch (e) {
             console.error('[AppEntregas] Erro ao estornar:', e);
             Swal.fire('Erro', 'Não foi possível concluir o estorno.', 'error');
@@ -682,7 +872,6 @@
         const qtdEpi = cache.pecas.filter(p => p.is_epi).length;
         const categoriasUnicas = [...new Set(cache.pecas.map(p => p.categoria).filter(Boolean))].sort();
 
-        // Se existirem EPIs detectados, inicia em EPI; senão, inicia em TODAS para nunca ficar vazio
         if (categoriaEpiAtiva === 'EPI' && qtdEpi === 0) {
             categoriaEpiAtiva = 'TODAS';
         }
@@ -716,7 +905,7 @@
     window.abrirModalNovaEntregaEPI = function () {
         const cache = lerCacheCampo();
         if (!cache.pecas || cache.pecas.length === 0) {
-            Swal.fire('Baixe os dados primeiro', 'Toque em "Baixar Campo" enquanto tiver internet para carregar EPIs e colaboradores.', 'warning');
+            Swal.fire('Sem catálogo local', 'Conecte-se à internet uma vez para o aplicativo salvar os EPIs automaticamente.', 'warning');
             return;
         }
 
@@ -888,8 +1077,10 @@
 
         const fila = lerFilaCampo();
         fila.push({
+            tipo: 'NOVA_ENTREGA_EPI',
             id_local: 'OFF_' + Date.now(),
             created_at: agora,
+            titulo: colab,
             colaborador_nome: colab,
             usuario_solicitante: user,
             usuario_entregador: user,
@@ -916,13 +1107,13 @@
         }
     };
 
-    // ==================== SINCRONIZAR OFFLINE ====================
+    // ==================== SINCRONIZAR OFFLINE (FILA + NOVAS ENTREGAS) ====================
     window.sincronizarEntregasOffline = async function () {
         const fila = lerFilaCampo();
         if (fila.length === 0) return;
         if (!navigator.onLine) return Swal.fire('Sem Internet', 'Aguarde o sinal voltar para sincronizar.', 'warning');
 
-        Swal.fire({ title: 'Sincronizando...', text: `Enviando ${fila.length} entrega(s)...`, allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+        Swal.fire({ title: 'Sincronizando...', text: `Enviando ${fila.length} registro(s)...`, allowOutsideClick: false, didOpen: () => Swal.showLoading() });
 
         const restantes = [];
         let enviadas = 0;
@@ -930,7 +1121,8 @@
         for (const reg of fila) {
             try {
                 let colabUrl = null, entUrl = null;
-                const pasta = reg.colaborador_nome.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, '_').toUpperCase();
+                const nomeBase = reg.colaborador_nome || reg.titulo || 'CAMPO';
+                const pasta = nomeBase.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, '_').toUpperCase();
 
                 if (reg.assinatura_colab_base64) {
                     const arq = `${pasta}/sig_colab_off_${Date.now()}_${Math.floor(Math.random() * 1000)}.png`;
@@ -943,38 +1135,85 @@
                     entUrl = !error ? window.supabaseClient.storage.from('assinaturas').getPublicUrl(arq).data.publicUrl : reg.assinatura_ent_base64;
                 }
 
-                for (const item of reg.itens) {
-                    let payload = {
-                        peca_id: Number(item.peca_id),
-                        quantidade: item.quantidade,
-                        colaborador_nome: reg.colaborador_nome,
-                        usuario_solicitante: reg.usuario_solicitante,
-                        usuario_entregador: reg.usuario_entregador,
-                        status: 'Aprovado',
-                        data_assinatura: reg.created_at,
-                        assinatura_url: colabUrl,
-                        assinatura_entregador_url: entUrl,
-                        created_at: reg.created_at
-                    };
-                    if (typeof window.injetarFilial === 'function') payload = window.injetarFilial(payload);
+                if (reg.tipo === 'BAIXA_FILA_EXISTENTE') {
+                    // Atualiza requisições já existentes que foram entregues/recusadas offline
+                    for (const item of reg.itens) {
+                        const tabela = item.source_table === 'almoxarifado_requisicoes' ? 'almoxarifado_requisicoes' : 'os_pecas_utilizadas';
 
-                    const { data: ins, error: errIns } = await window.supabaseClient
-                        .from('almoxarifado_requisicoes')
-                        .insert([payload])
-                        .select('id')
-                        .single();
-                    if (errIns) throw errIns;
+                        if (item.decisao === 'Aprovado') {
+                            const upd = {
+                                status: 'Aprovado',
+                                quantidade: item.quantidade,
+                                usuario_entregador: reg.usuario_entregador,
+                                data_assinatura: reg.created_at
+                            };
+                            if (item.source_table === 'almoxarifado_requisicoes') {
+                                if (colabUrl) upd.assinatura_url = colabUrl;
+                                if (entUrl) upd.assinatura_entregador_url = entUrl;
+                            }
+                            const { error: errUpd } = await window.supabaseClient.from(tabela).update(upd).eq('id', item.id);
+                            if (errUpd) throw errUpd;
 
-                    await db.addMovimentacao({
-                        peca_id: Number(item.peca_id),
-                        tipo: 'saida',
-                        quantidade: item.quantidade,
-                        valor_unitario: item.valor_unitario || 0,
-                        usuario: reg.usuario_entregador,
-                        data_movimentacao: reg.created_at,
-                        setor_destino: 'Colaborador: ' + reg.colaborador_nome,
-                        nota_fiscal: `RM-RH #${ins ? ins.id : 'OFF'} (Campo)`
-                    });
+                            const mov = {
+                                peca_id: Number(item.peca_id),
+                                tipo: 'saida',
+                                quantidade: item.quantidade,
+                                valor_unitario: item.valor_unitario || 0,
+                                usuario: reg.usuario_entregador,
+                                data_movimentacao: reg.created_at
+                            };
+                            if (item.source_table === 'almoxarifado_requisicoes') {
+                                mov.setor_destino = 'Colaborador: ' + (item.colaborador_nome || nomeBase);
+                                mov.nota_fiscal = `RM-RH #${item.id} (Offline)`;
+                            } else if (item.centro_custo) {
+                                mov.setor_destino = item.centro_custo;
+                                mov.nota_fiscal = `RM-Int #${item.id} (Offline)`;
+                            } else {
+                                mov.cavalo = item.placa || 'Oficina';
+                                mov.os_id = item.os_id;
+                                mov.nota_fiscal = `O.S #${item.numero_os || item.os_id} (Offline)`;
+                            }
+                            await db.addMovimentacao(mov);
+                        } else if (item.decisao === 'Recusado') {
+                            const { error: errRec } = await window.supabaseClient.from(tabela).update({ status: 'Recusado' }).eq('id', item.id);
+                            if (errRec) throw errRec;
+                        }
+                    }
+                } else {
+                    // NOVA_ENTREGA_EPI criada direto no campo
+                    for (const item of reg.itens) {
+                        let payload = {
+                            peca_id: Number(item.peca_id),
+                            quantidade: item.quantidade,
+                            colaborador_nome: reg.colaborador_nome,
+                            usuario_solicitante: reg.usuario_solicitante,
+                            usuario_entregador: reg.usuario_entregador,
+                            status: 'Aprovado',
+                            data_assinatura: reg.created_at,
+                            assinatura_url: colabUrl,
+                            assinatura_entregador_url: entUrl,
+                            created_at: reg.created_at
+                        };
+                        if (typeof window.injetarFilial === 'function') payload = window.injetarFilial(payload);
+
+                        const { data: ins, error: errIns } = await window.supabaseClient
+                            .from('almoxarifado_requisicoes')
+                            .insert([payload])
+                            .select('id')
+                            .single();
+                        if (errIns) throw errIns;
+
+                        await db.addMovimentacao({
+                            peca_id: Number(item.peca_id),
+                            tipo: 'saida',
+                            quantidade: item.quantidade,
+                            valor_unitario: item.valor_unitario || 0,
+                            usuario: reg.usuario_entregador,
+                            data_movimentacao: reg.created_at,
+                            setor_destino: 'Colaborador: ' + reg.colaborador_nome,
+                            nota_fiscal: `RM-RH #${ins ? ins.id : 'OFF'} (Campo)`
+                        });
+                    }
                 }
                 enviadas++;
             } catch (err) {
@@ -984,7 +1223,7 @@
         }
 
         salvarFilaCampo(restantes);
-        await carregarFilaOnlineApp();
+        await carregarFilaOnlineApp(false);
 
         if (restantes.length === 0) {
             Swal.fire('Sincronizado!', `${enviadas} entrega(s) enviada(s) com sucesso.`, 'success');
@@ -995,9 +1234,13 @@
 
     window.addEventListener('online', () => {
         atualizarStatusRedeUI();
+        carregarFilaOnlineApp(false);
         if (lerFilaCampo().length > 0 && window.Swal) {
             Swal.fire({ toast: true, position: 'top-end', icon: 'info', title: 'Internet voltou! Toque em Enviar.', showConfirmButton: false, timer: 4000 });
         }
     });
-    window.addEventListener('offline', atualizarStatusRedeUI);
+    window.addEventListener('offline', () => {
+        atualizarStatusRedeUI();
+        renderizarCardsEntregas();
+    });
 })();
