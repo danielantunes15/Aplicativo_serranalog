@@ -27,6 +27,32 @@ jobs:
       - name: Configurar Cache do Gradle
         uses: gradle/actions/setup-gradle@v4
 
+      - name: Configurar espelho oficial do Google para Maven Central
+        run: |
+          mkdir -p ~/.gradle/init.d
+          cat << 'EOF' > ~/.gradle/init.d/maven-mirror.gradle
+          allprojects {
+              buildscript {
+                  repositories.all { repo ->
+                      if (repo instanceof MavenArtifactRepository) {
+                          def url = repo.url.toString()
+                          if (url.startsWith('https://repo.maven.apache.org/maven2') || url.startsWith('https://repo1.maven.org/maven2')) {
+                              repo.setUrl('https://maven-central.storage-download.googleapis.com/maven2/')
+                          }
+                      }
+                  }
+              }
+              repositories.all { repo ->
+                  if (repo instanceof MavenArtifactRepository) {
+                      def url = repo.url.toString()
+                      if (url.startsWith('https://repo.maven.apache.org/maven2') || url.startsWith('https://repo1.maven.org/maven2')) {
+                          repo.setUrl('https://maven-central.storage-download.googleapis.com/maven2/')
+                      }
+                  }
+              }
+          }
+          EOF
+
       - name: Instalar dependencias e sincronizar Capacitor
         run: |
           node -v
