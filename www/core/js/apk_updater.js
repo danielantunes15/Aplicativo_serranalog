@@ -1,152 +1,121 @@
-// ==================== core/js/apk_updater.js ====================
+// ==================== core/js/apk_updater.js (AUTO-UPDATE OTA VIA GITHUB RELEASES) ====================
 (function () {
-  // Atualize este número sempre que compilar um novo APK
-  const APP_VERSAO_ATUAL = '1.0.2';
+  const GITHUB_REPO = 'danielantunes15/Aplicativo_serranalog';
   const INTERVALO_VERIFICACAO_MS = 5 * 60 * 1000; // 5 minutos
 
-  let versaoDisponivel = null;
-  let notasVersao = '';
-  let urlApkDisponivel = '';
+  let atualizandoAgora = false;
 
-  function obterClienteSupabase() {
-    if (window.supabaseClient) return window.supabaseClient;
-    if (window.sb) return window.sb;
-    if (window.supabase && typeof window.supabase.from === 'function') return window.supabase;
+  function obterPluginUpdater() {
+    if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.CapacitorUpdater) {
+      return window.Capacitor.Plugins.CapacitorUpdater;
+    }
     return null;
   }
 
-  function atualizarBotaoMenu(temAtualizacao, versaoNova) {
-    const btnMenu = document.getElementById('btn-atualizacao-disponivel');
-    const badgeVersao = document.getElementById('badge-nova-versao');
-
-    if (!btnMenu) return;
-
-    if (temAtualizacao) {
-      btnMenu.classList.remove('hidden');
-      btnMenu.style.display = 'inline-flex';
-      if (badgeVersao) {
-        badgeVersao.textContent = `v${versaoNova}`;
-      }
-    } else {
-      btnMenu.classList.add('hidden');
-      btnMenu.style.display = 'none';
+  async function obterVersaoLocal() {
+    try {
+      const resp = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
+      if (!resp.ok) return '0.0.0';
+      const data = await resp.json();
+      return String(data.version || '0.0.0').trim();
+    } catch (e) {
+      return '0.0.0';
     }
   }
 
-  async function verificarAtualizacao(silencioso = true) {
-    if (!navigator.onLine) return;
+  async function verificarEAtualizarAutomaticamente(silencioso = true) {
+    if (atualizandoAgora || !navigator.onLine) return;
 
-    const client = obterClienteSupabase();
-    if (!client) return;
+    const updater = obterPluginUpdater();
+    if (!updater) {
+      // Rodando no navegador do PC (fora do APK), apenas ignora
+      return;
+    }
 
     try {
-      const { data, error } = await client
-        .from('app_versoes')
-        .select('versao, notas, url_apk')
-        .order('id', { ascending: false })
-        .limit(1)
-        .maybeSingle();
+      const versaoLocal = await obterVersaoLocal();
 
-      if (error || !data || !data.versao) {
-        return;
-      }
+      const resp = await fetch(`https://api.github.com/repos/${GITHUB_REPO}/releases/latest`, {
+        headers: { 'Accept': 'application/vnd.github+json' },
+        cache: 'no-store'
+      });
 
-      const versaoRemota = String(data.versao).trim();
-      const linkApk = data.url_apk ? String(data.url_apk).trim() : '';
+      if (!resp.ok) return;
+      const release = await resp.json();
 
-      if (versaoRemota !== APP_VERSAO_ATUAL && linkApk) {
-        versaoDisponivel = versaoRemota;
-        notasVersao = data.notas || 'Melhorias e correções no aplicativo.';
-        urlApkDisponivel = linkApk;
-        atualizarBotaoMenu(true, versaoRemota);
-      } else {
-        versaoDisponivel = null;
-        urlApkDisponivel = '';
-        atualizarBotaoMenu(false, '');
+      const tag = String(release.tag_name || '').trim();
+      const versaoRemota = tag.replace(/^v/i, '');
 
+      if (!versaoRemota || versaoRemota === versaoLocal) {
         if (!silencioso && window.Swal) {
           window.Swal.fire({
             icon: 'success',
             title: 'Aplicativo atualizado',
-            text: `Você já está na versão mais recente (v${APP_VERSAO_ATUAL}).`,
+            text: `Você já está na versão mais recente (v${versaoLocal}).`,
             confirmButtonColor: '#10b981',
             background: '#0f172a',
             color: '#f8fafc'
           });
         }
+        return;
       }
-    } catch (err) {
-      console.warn('[Updater] Erro ao verificar versão:', err);
-    }
-  }
 
-  async function baixarNovoApk() {
-    if (!urlApkDisponivel) {
+      const assets = Array.isArray(release.assets) ? release.assets : [];
+      const assetZip = assets.find(a => a.name === 'dist.zip');
+      if (!assetZip || !assetZip.browser_download_url) return;
+
+      atualizandoAgora = true;
+
       if (window.Swal) {
         window.Swal.fire({
-          icon: 'warning',
-          title: 'Link não configurado',
-          text: 'A coluna url_apk não está preenchida na tabela app_versoes.',
-          background: '#0f172a',
-          color: '#f8fafc'
+          toast: true,
+          position: 'top-end',
+          icon: 'info',
+          title: `Baixando atualização v${versaoRemota}...`,
+          showConfirmButton: false,
+          timer: 3500
         });
       }
-      return;
-    }
 
-    if (window.Swal) {
-      const res = await window.Swal.fire({
-        icon: 'info',
-        title: `Nova versão disponível (v${versaoDisponivel})`,
-        html: `
-          <p style="font-size:14px;color:#cbd5e1;margin-bottom:10px;">${notasVersao}</p>
-          <p style="font-size:12px;color:#94a3b8;">Ao confirmar, o celular vai baixar o novo instalador (.apk). Abra o arquivo baixado para atualizar por cima.</p>
-        `,
-        showCancelButton: true,
-        confirmButtonText: 'Baixar e Atualizar',
-        cancelButtonText: 'Depois',
-        confirmButtonColor: '#10b981',
-        cancelButtonColor: '#475569',
-        background: '#0f172a',
-        color: '#f8fafc'
+      const bundle = await updater.download({
+        url: assetZip.browser_download_url,
+        version: versaoRemota
       });
 
-      if (!res.isConfirmed) return;
-    }
-
-    // Abre o link direto do APK no navegador do Android para iniciar o download
-    const novaAba = window.open(urlApkDisponivel, '_system');
-    if (!novaAba) {
-      const link = document.createElement('a');
-      link.href = urlApkDisponivel;
-      link.target = '_blank';
-      link.rel = 'noopener noreferrer';
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
+      // Aplica a nova versão imediatamente (mantendo 100% offline no aparelho)
+      await updater.set(bundle);
+    } catch (err) {
+      console.warn('[OTA Updater] Erro ao verificar/aplicar atualização:', err);
+    } finally {
+      atualizandoAgora = false;
     }
   }
 
-  window.verificarAtualizacaoApp = verificarAtualizacao;
-  window.aplicarAtualizacaoApp = baixarNovoApk;
-  window.APP_VERSAO_ATUAL = APP_VERSAO_ATUAL;
+  window.verificarAtualizacaoApp = verificarEAtualizarAutomaticamente;
 
-  document.addEventListener('DOMContentLoaded', () => {
-    const btnMenu = document.getElementById('btn-atualizacao-disponivel');
-    if (btnMenu) {
-      btnMenu.addEventListener('click', (e) => {
-        e.preventDefault();
-        baixarNovoApk();
-      });
+  document.addEventListener('DOMContentLoaded', async () => {
+    const updater = obterPluginUpdater();
+
+    // Obrigatório no Capgo: avisa que o app abriu bem para não desfazer a atualização
+    if (updater && typeof updater.notifyAppReady === 'function') {
+      try {
+        await updater.notifyAppReady();
+      } catch (e) {
+        console.warn('[OTA Updater] Erro no notifyAppReady:', e);
+      }
     }
 
-    setTimeout(() => verificarAtualizacao(true), 2000);
-    setInterval(() => verificarAtualizacao(true), INTERVALO_VERIFICACAO_MS);
+    setTimeout(() => verificarEAtualizarAutomaticamente(true), 2500);
+    setInterval(() => verificarEAtualizarAutomaticamente(true), INTERVALO_VERIFICACAO_MS);
   });
 
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') {
-      verificarAtualizacao(true);
+      verificarEAtualizarAutomaticamente(true);
     }
+  });
+
+  window.addEventListener('online', () => {
+    verificarEAtualizarAutomaticamente(true);
   });
 })();

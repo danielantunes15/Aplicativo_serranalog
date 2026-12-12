@@ -5,12 +5,22 @@ on:
   push:
     branches: [ "main", "master" ]
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
       - name: Baixar codigo
         uses: actions/checkout@v4
+
+      - name: Ler versao do www/version.json
+        id: app_ver
+        run: |
+          VERSION=$(node -p "require('./www/version.json').version")
+          echo "version=$VERSION" >> $GITHUB_OUTPUT
+          echo "Versao detectada: $VERSION"
 
       - name: Configurar Node.js
         uses: actions/setup-node@v4
@@ -59,11 +69,28 @@ jobs:
           npm ci || npm install
           npx cap sync android
 
+      - name: Compactar pasta www para atualizacao automatica (dist.zip)
+        run: |
+          cd www
+          zip -r ../dist.zip .
+
       - name: Compilar APK
         run: |
           cd android
           chmod +x gradlew
           ./gradlew assembleDebug --no-daemon
+
+      - name: Publicar Release no GitHub (OTA + APK)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.app_ver.outputs.version }}
+          name: Versão v${{ steps.app_ver.outputs.version }}
+          body: Atualização automática gerada a partir do www/version.json.
+          files: |
+            dist.zip
+            android/app/build/outputs/apk/debug/app-debug.apk
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Disponibilizar APK para download
         uses: actions/upload-artifact@v4
