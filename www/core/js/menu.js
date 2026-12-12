@@ -1,26 +1,44 @@
-// ==================== core/js/menu.js (APP MOBILE - APENAS SERVIÇOS) ====================
+// ==================== core/js/menu.js (APP MOBILE - SERVIÇOS + ENTREGAS/EPI OFFLINE) ====================
 
 window.MAPA_MENUS = [
-    { id: 'servicos', label: 'Serviços', tituloTopo: 'Serviços (Oficina)', setor: 'Manutenção', icon: 'fas fa-toolbox' }
+    { id: 'servicos', label: 'Serviços', tituloTopo: 'Serviços (Oficina)', setor: 'Manutenção', icon: 'fas fa-toolbox' },
+    { id: 'almoxarifado_entregas', label: 'Entregas / EPI', tituloTopo: 'Entrega de Materiais & EPIs', setor: 'Almoxarifado', icon: 'fas fa-hard-hat' }
 ];
 
 const pageCache = {};
 
 const ROTAS = {
-    'servicos': 'modules/manutencao/servicos/servicos.html'
+    'servicos': 'modules/manutencao/servicos/servicos.html',
+    'almoxarifado_entregas': 'modules/almoxarifado/entregas_requisicoes/almoxarifado_entregas.html'
 };
 
-const VERSAO_SISTEMA = "1.0.1-apk";
+const VERSAO_SISTEMA = "1.0.2-apk";
+const KEY_CACHE_PERMISSOES = "serranalog_permissoes_cache_v1";
 
 window.renderizarMenu = async function() {
     const bottomNav = document.getElementById('bottom-nav');
     if (!bottomNav) return;
 
     let permissoesAtuais = {};
-    if (typeof db !== 'undefined' && typeof db.getPermissoesDB === 'function') {
-        permissoesAtuais = await db.getPermissoesDB();
-    } else if (typeof window.getPermissoes === 'function') {
-        permissoesAtuais = window.getPermissoes();
+    try {
+        if (navigator.onLine && typeof db !== 'undefined' && typeof db.getPermissoesDB === 'function') {
+            permissoesAtuais = await db.getPermissoesDB();
+            if (permissoesAtuais && Object.keys(permissoesAtuais).length > 0) {
+                localStorage.setItem(KEY_CACHE_PERMISSOES, JSON.stringify(permissoesAtuais));
+            }
+        } else if (typeof window.getPermissoes === 'function') {
+            permissoesAtuais = window.getPermissoes();
+        }
+    } catch (e) {
+        console.warn('[Menu] Falha ao buscar permissões online, usando cache local:', e);
+    }
+
+    if (!permissoesAtuais || Object.keys(permissoesAtuais).length === 0) {
+        try {
+            permissoesAtuais = JSON.parse(localStorage.getItem(KEY_CACHE_PERMISSOES) || '{}');
+        } catch (e) {
+            permissoesAtuais = {};
+        }
     }
 
     const userRole = (typeof currentUser !== 'undefined' && currentUser && currentUser.role) ? currentUser.role : 'Operacional';
@@ -58,7 +76,7 @@ window.renderizarMenu = async function() {
                     <i class="fas fa-lock" style="font-size: 3rem; color: #f59e0b; margin-bottom: 16px;"></i>
                     <h2 style="color: #f8fafc; font-size: 1.35rem; font-weight: 800; margin-bottom: 8px;">Sem permissão de acesso</h2>
                     <p style="color: #94a3b8; max-width: 360px; line-height: 1.5;">
-                        Seu usuário não possui liberação para o módulo de Serviços. Solicite acesso ao administrador.
+                        Seu usuário não possui liberação para os módulos deste aplicativo. Solicite acesso ao administrador.
                     </p>
                 </div>
             `;
@@ -120,6 +138,8 @@ window.navegarPara = async function(pagina, elementoClicado) {
 
         if (pagina === 'servicos' && typeof window.renderizarTelaServicos === 'function') {
             window.renderizarTelaServicos();
+        } else if (pagina === 'almoxarifado_entregas' && typeof window.renderizarAlmoxarifadoEntregas === 'function') {
+            window.renderizarAlmoxarifadoEntregas();
         }
     } catch (error) {
         console.error('Erro ao carregar página:', error);

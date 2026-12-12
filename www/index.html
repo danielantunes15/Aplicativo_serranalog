@@ -28,6 +28,7 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js" defer></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" defer></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js" defer></script>
+    <script src="https://unpkg.com/html5-qrcode" defer></script>
 </head>
 <body class="dark-mode">
     <script src="core/js/config_manutencao.js"></script>
@@ -73,6 +74,11 @@
             </div>
 
             <div class="mobile-header-actions">
+                <button type="button" id="btn-atualizacao-disponivel" class="hidden" style="display: none; align-items: center; gap: 6px; background: #10b981; color: #fff; border: none; border-radius: 999px; padding: 6px 11px; font-size: 0.78rem; font-weight: 700; cursor: pointer;" title="Nova atualização disponível">
+                    <i class="fas fa-cloud-download-alt"></i>
+                    <span>Atualizar</span>
+                    <span id="badge-nova-versao" style="background: rgba(0,0,0,0.22); padding: 1px 6px; border-radius: 999px; font-size: 0.7rem;"></span>
+                </button>
                 <div class="mobile-user-pill">
                     <strong id="loggedUserName">USUÁRIO</strong>
                 </div>
@@ -84,7 +90,7 @@
 
         <!-- Aviso Automático de Sem Conexão -->
         <div id="offlineBanner" class="mobile-offline-banner">
-            <i class="fas fa-wifi"></i> Sem conexão com a internet. Aguardando sinal...
+            <i class="fas fa-wifi"></i> Sem conexão com a internet. Modo offline ativo.
         </div>
 
         <!-- Área Principal de Conteúdo -->
@@ -108,13 +114,15 @@
     <script src="core/js/app.js" defer></script>
     <script src="core/js/mobile_native.js" defer></script>
 
-    <!-- Módulos do Aplicativo (Ordem de Serviço e Serviços) -->
+    <!-- Módulos do Aplicativo -->
     <script src="modules/manutencao/ordem_servico/os_core.js" defer></script>
     <script src="modules/manutencao/ordem_servico/os_tabelas.js" defer></script>
     <script src="modules/manutencao/ordem_servico/os_formularios.js" defer></script>
     <script src="modules/manutencao/ordem_servico/os_impressao.js" defer></script>
     <script src="modules/manutencao/ordem_servico/os_painel.js" defer></script>
     <script src="modules/manutencao/servicos/servicos.js" defer></script>
+    <script src="modules/almoxarifado/entregas_requisicoes/almoxarifado_entregas.js" defer></script>
+    <script src="modules/almoxarifado/entregas_requisicoes/almoxarifado_entregas_offline.js" defer></script>
     <script src="core/js/apk_updater.js" defer></script>
 </body>
 </html>
