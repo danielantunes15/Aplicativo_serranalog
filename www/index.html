@@ -23,6 +23,129 @@
     <link rel="stylesheet" href="core/css/responsividade.css">
     <link rel="stylesheet" href="core/css/mobile_app.css">
 
+    <style>
+        /* Cabeçalho Nativo Limpo (2 linhas) */
+        .mobile-app-header {
+            display: flex !important;
+            flex-direction: column !important;
+            align-items: stretch !important;
+            gap: 8px !important;
+            padding: calc(10px + env(safe-area-inset-top)) 14px 10px 14px !important;
+            background: rgba(15, 23, 42, 0.96) !important;
+            backdrop-filter: blur(12px);
+            border-bottom: 1px solid rgba(148, 163, 184, 0.14) !important;
+            height: auto !important;
+        }
+        .mobile-header-top-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            width: 100%;
+        }
+        .mobile-header-brand {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            min-width: 0;
+            flex: 1;
+        }
+        .mobile-header-logo {
+            width: 30px !important;
+            height: 30px !important;
+            object-fit: contain;
+            flex-shrink: 0;
+        }
+        #appHeaderTitle {
+            margin: 0 !important;
+            font-size: 1.02rem !important;
+            font-weight: 800 !important;
+            color: #f8fafc !important;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .mobile-header-actions {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-shrink: 0;
+        }
+        .mobile-btn-update {
+            display: none;
+            align-items: center;
+            gap: 5px;
+            background: rgba(16, 185, 129, 0.18);
+            color: #34d399;
+            border: 1px solid rgba(16, 185, 129, 0.45);
+            border-radius: 10px;
+            padding: 6px 10px;
+            font-size: 0.75rem;
+            font-weight: 800;
+            cursor: pointer;
+        }
+        .mobile-btn-logout {
+            width: 36px !important;
+            height: 36px !important;
+            border-radius: 10px !important;
+            background: rgba(239, 68, 68, 0.14) !important;
+            border: 1px solid rgba(239, 68, 68, 0.35) !important;
+            color: #f87171 !important;
+            display: flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+            flex-shrink: 0;
+        }
+
+        /* Sub-barra: Filial + Usuário */
+        .mobile-header-sub-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            padding-top: 6px;
+            border-top: 1px solid rgba(148, 163, 184, 0.1);
+        }
+        .mobile-header-sub-row .branch-selector-wrapper {
+            flex: 1;
+            min-width: 0;
+        }
+        .mobile-header-sub-row .branch-selector-wrapper select {
+            width: 100%;
+            max-width: 220px;
+            background: #1e293b;
+            border: 1px solid rgba(148, 163, 184, 0.2);
+            color: #e2e8f0;
+            border-radius: 8px;
+            padding: 5px 8px;
+            font-size: 0.76rem;
+            font-weight: 700;
+            outline: none;
+        }
+        .mobile-user-compact {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            color: #94a3b8;
+            font-size: 0.74rem;
+            font-weight: 700;
+            max-width: 45%;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .mobile-user-compact i {
+            color: #38bdf8;
+            font-size: 0.85rem;
+            flex-shrink: 0;
+        }
+        .mobile-user-compact strong {
+            color: #cbd5e1;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+    </style>
+
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js" defer></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js" defer></script>
@@ -63,28 +186,31 @@
     <!-- Estrutura de Aplicativo Nativo -->
     <div id="appLayout" class="app-layout" style="display: none;">
 
-        <!-- Topo Compacto Mobile -->
+        <!-- Topo Nativo Limpo (2 linhas) -->
         <header class="mobile-app-header">
-            <div class="mobile-header-brand">
-                <img src="assets/logo.png" alt="Serranalog" class="mobile-header-logo" onerror="this.style.display='none'">
-                <div class="mobile-header-titles">
+            <div class="mobile-header-top-row">
+                <div class="mobile-header-brand">
+                    <img src="assets/logo.png" alt="Serranalog" class="mobile-header-logo" onerror="this.style.display='none'">
                     <h1 id="appHeaderTitle">Manutenção</h1>
-                    <div id="loggedUserRole" class="branch-selector-wrapper"></div>
+                </div>
+
+                <div class="mobile-header-actions">
+                    <button type="button" id="btn-atualizacao-disponivel" class="mobile-btn-update hidden" title="Nova atualização disponível">
+                        <i class="fas fa-arrow-circle-down"></i>
+                        <span id="badge-nova-versao">Nova</span>
+                    </button>
+                    <button type="button" onclick="fazerLogout()" class="mobile-btn-logout" title="Sair do Aplicativo">
+                        <i class="fas fa-sign-out-alt"></i>
+                    </button>
                 </div>
             </div>
 
-            <div class="mobile-header-actions">
-                <button type="button" id="btn-atualizacao-disponivel" class="hidden" style="display: none; align-items: center; gap: 6px; background: #10b981; color: #fff; border: none; border-radius: 999px; padding: 6px 11px; font-size: 0.78rem; font-weight: 700; cursor: pointer;" title="Nova atualização disponível">
-                    <i class="fas fa-cloud-download-alt"></i>
-                    <span>Atualizar</span>
-                    <span id="badge-nova-versao" style="background: rgba(0,0,0,0.22); padding: 1px 6px; border-radius: 999px; font-size: 0.7rem;"></span>
-                </button>
-                <div class="mobile-user-pill">
+            <div class="mobile-header-sub-row">
+                <div id="loggedUserRole" class="branch-selector-wrapper"></div>
+                <div class="mobile-user-compact">
+                    <i class="fas fa-user-circle"></i>
                     <strong id="loggedUserName">USUÁRIO</strong>
                 </div>
-                <button type="button" onclick="fazerLogout()" class="mobile-btn-logout" title="Sair do Aplicativo">
-                    <i class="fas fa-sign-out-alt"></i>
-                </button>
             </div>
         </header>
 
@@ -122,7 +248,6 @@
     <script src="modules/manutencao/ordem_servico/os_painel.js" defer></script>
     <script src="modules/manutencao/servicos/servicos.js" defer></script>
     <script src="modules/almoxarifado/entregas_requisicoes/almoxarifado_entregas.js" defer></script>
-    <script src="modules/almoxarifado/entregas_requisicoes/almoxarifado_entregas_offline.js" defer></script>
     <script src="core/js/apk_updater.js" defer></script>
 </body>
 </html>
