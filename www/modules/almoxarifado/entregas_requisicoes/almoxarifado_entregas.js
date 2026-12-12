@@ -67,6 +67,19 @@
         return (partes[0][0] + partes[partes.length - 1][0]).toUpperCase();
     }
 
+    function ehProdutoEPI(peca) {
+        if (!peca) return false;
+        const campos = [
+            peca.categoria,
+            peca.tipo,
+            peca.grupo,
+            peca.subcategoria,
+            peca.classificacao
+        ].map(v => String(v || '').toUpperCase()).join(' ');
+
+        return campos.includes('EPI');
+    }
+
     // ==================== INICIALIZAÇÃO ====================
     window.renderizarAlmoxarifadoEntregas = async function () {
         atualizarStatusRedeUI();
@@ -108,7 +121,7 @@
         if (banner) banner.style.display = fila.length > 0 ? 'flex' : 'none';
     }
 
-    // ==================== BAIXAR DADOS PARA CAMPO ====================
+    // ==================== BAIXAR DADOS PARA CAMPO (APENAS EPI) ====================
     window.baixarDadosCampoOffline = async function () {
         if (!navigator.onLine) {
             Swal.fire('Sem Internet', 'Conecte-se à internet antes de baixar os dados para o campo.', 'warning');
@@ -118,7 +131,8 @@
         Swal.fire({ title: 'Baixando...', text: 'Salvando EPIs e colaboradores no aparelho.', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
 
         try {
-            const pecas = (typeof db !== 'undefined' && db.getPecas) ? (await db.getPecas() || []) : [];
+            const todasPecas = (typeof db !== 'undefined' && db.getPecas) ? (await db.getPecas() || []) : [];
+            const apenasEpis = todasPecas.filter(ehProdutoEPI);
 
             let qColabs = window.supabaseClient
                 .from('rh_colaboradores')
@@ -133,7 +147,7 @@
 
             salvarCacheCampo({
                 atualizado_em: new Date().toISOString(),
-                pecas: pecas.map(p => ({
+                pecas: apenasEpis.map(p => ({
                     id: p.id,
                     codigo: p.codigo || 'S/N',
                     nome: p.nome,
@@ -145,7 +159,7 @@
             });
 
             atualizarStatusRedeUI();
-            Swal.fire('Pronto para o Campo!', `${pecas.length} itens e ${(colabs || []).length} colaboradores salvos offline.`, 'success');
+            Swal.fire('Pronto para o Campo!', `${apenasEpis.length} EPI(s) e ${(colabs || []).length} colaboradores salvos offline.`, 'success');
         } catch (e) {
             console.error('[AppEntregas] Erro ao baixar:', e);
             Swal.fire('Erro', 'Falha ao baixar dados: ' + (e.message || e), 'error');
