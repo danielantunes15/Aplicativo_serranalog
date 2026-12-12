@@ -1,10 +1,12 @@
+// ==================== core/js/apk_updater.js ====================
 (function () {
-  // Altere este número sempre que subir uma atualização nova no GitHub
+  // Atualize este número sempre que compilar um novo APK
   const APP_VERSAO_ATUAL = '1.0.2';
   const INTERVALO_VERIFICACAO_MS = 5 * 60 * 1000; // 5 minutos
 
   let versaoDisponivel = null;
   let notasVersao = '';
+  let urlApkDisponivel = '';
 
   function obterClienteSupabase() {
     if (window.supabaseClient) return window.supabaseClient;
@@ -17,30 +19,30 @@
     const btnMenu = document.getElementById('btn-atualizacao-disponivel');
     const badgeVersao = document.getElementById('badge-nova-versao');
 
-    if (btnMenu) {
-      if (temAtualizacao) {
-        btnMenu.classList.remove('hidden');
-        btnMenu.style.display = 'flex';
-        if (badgeVersao) {
-          badgeVersao.textContent = `v${versaoNova}`;
-        }
-      } else {
-        btnMenu.classList.add('hidden');
-        btnMenu.style.display = 'none';
+    if (!btnMenu) return;
+
+    if (temAtualizacao) {
+      btnMenu.classList.remove('hidden');
+      btnMenu.style.display = 'inline-flex';
+      if (badgeVersao) {
+        badgeVersao.textContent = `v${versaoNova}`;
       }
+    } else {
+      btnMenu.classList.add('hidden');
+      btnMenu.style.display = 'none';
     }
   }
 
   async function verificarAtualizacao(silencioso = true) {
+    if (!navigator.onLine) return;
+
     const client = obterClienteSupabase();
-    if (!client) {
-      return;
-    }
+    if (!client) return;
 
     try {
       const { data, error } = await client
         .from('app_versoes')
-        .select('versao, notas')
+        .select('versao, notas, url_apk')
         .order('id', { ascending: false })
         .limit(1)
         .maybeSingle();
@@ -50,21 +52,24 @@
       }
 
       const versaoRemota = String(data.versao).trim();
+      const linkApk = data.url_apk ? String(data.url_apk).trim() : '';
 
-      if (versaoRemota !== APP_VERSAO_ATUAL) {
+      if (versaoRemota !== APP_VERSAO_ATUAL && linkApk) {
         versaoDisponivel = versaoRemota;
-        notasVersao = data.notas || 'Melhorias e correções no sistema.';
+        notasVersao = data.notas || 'Melhorias e correções no aplicativo.';
+        urlApkDisponivel = linkApk;
         atualizarBotaoMenu(true, versaoRemota);
       } else {
         versaoDisponivel = null;
+        urlApkDisponivel = '';
         atualizarBotaoMenu(false, '');
 
         if (!silencioso && window.Swal) {
           window.Swal.fire({
             icon: 'success',
             title: 'Aplicativo atualizado',
-            text: `Você já está usando a versão mais recente (v${APP_VERSAO_ATUAL}).`,
-            confirmButtonColor: '#16a34a',
+            text: `Você já está na versão mais recente (v${APP_VERSAO_ATUAL}).`,
+            confirmButtonColor: '#10b981',
             background: '#0f172a',
             color: '#f8fafc'
           });
@@ -75,60 +80,55 @@
     }
   }
 
-  async function aplicarAtualizacao() {
-    const novaVersao = versaoDisponivel || 'nova';
+  async function baixarNovoApk() {
+    if (!urlApkDisponivel) {
+      if (window.Swal) {
+        window.Swal.fire({
+          icon: 'warning',
+          title: 'Link não configurado',
+          text: 'A coluna url_apk não está preenchida na tabela app_versoes.',
+          background: '#0f172a',
+          color: '#f8fafc'
+        });
+      }
+      return;
+    }
 
     if (window.Swal) {
-      const resultado = await window.Swal.fire({
+      const res = await window.Swal.fire({
         icon: 'info',
-        title: `Atualização disponível (v${novaVersao})`,
-        html: `<p style="font-size:14px;color:#cbd5e1;margin-top:6px;">${notasVersao}</p>`,
+        title: `Nova versão disponível (v${versaoDisponivel})`,
+        html: `
+          <p style="font-size:14px;color:#cbd5e1;margin-bottom:10px;">${notasVersao}</p>
+          <p style="font-size:12px;color:#94a3b8;">Ao confirmar, o celular vai baixar o novo instalador (.apk). Abra o arquivo baixado para atualizar por cima.</p>
+        `,
         showCancelButton: true,
-        confirmButtonText: 'Atualizar agora',
+        confirmButtonText: 'Baixar e Atualizar',
         cancelButtonText: 'Depois',
-        confirmButtonColor: '#16a34a',
+        confirmButtonColor: '#10b981',
         cancelButtonColor: '#475569',
         background: '#0f172a',
         color: '#f8fafc'
       });
 
-      if (!resultado.isConfirmed) return;
-
-      window.Swal.fire({
-        title: 'Atualizando...',
-        text: 'Baixando a nova versão do sistema.',
-        allowOutsideClick: false,
-        didOpen: () => window.Swal.showLoading(),
-        background: '#0f172a',
-        color: '#f8fafc'
-      });
+      if (!res.isConfirmed) return;
     }
 
-    try {
-      // Limpa caches de Service Worker / Cache API se existirem
-      if ('caches' in window) {
-        const chaves = await caches.keys();
-        await Promise.all(chaves.map((chave) => caches.delete(chave)));
-      }
-
-      if ('serviceWorker' in navigator) {
-        const registros = await navigator.serviceWorker.getRegistrations();
-        await Promise.all(registros.map((reg) => reg.unregister()));
-      }
-    } catch (err) {
-      console.warn('[Updater] Aviso ao limpar cache:', err);
+    // Abre o link direto do APK no navegador do Android para iniciar o download
+    const novaAba = window.open(urlApkDisponivel, '_system');
+    if (!novaAba) {
+      const link = document.createElement('a');
+      link.href = urlApkDisponivel;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
     }
-
-    // Recarrega forçando busca nova no servidor (sem cache)
-    const url = new URL(window.location.href);
-    url.searchParams.set('v', novaVersao);
-    url.searchParams.set('t', Date.now().toString());
-    window.location.replace(url.toString());
   }
 
-  // Expõe funções globais para o botão do menu
   window.verificarAtualizacaoApp = verificarAtualizacao;
-  window.aplicarAtualizacaoApp = aplicarAtualizacao;
+  window.aplicarAtualizacaoApp = baixarNovoApk;
   window.APP_VERSAO_ATUAL = APP_VERSAO_ATUAL;
 
   document.addEventListener('DOMContentLoaded', () => {
@@ -136,16 +136,14 @@
     if (btnMenu) {
       btnMenu.addEventListener('click', (e) => {
         e.preventDefault();
-        aplicarAtualizacao();
+        baixarNovoApk();
       });
     }
 
-    // Aguarda 2s para garantir que o cliente Supabase já foi inicializado
     setTimeout(() => verificarAtualizacao(true), 2000);
     setInterval(() => verificarAtualizacao(true), INTERVALO_VERIFICACAO_MS);
   });
 
-  // Verifica novamente quando o usuário volta para o app
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') {
       verificarAtualizacao(true);
