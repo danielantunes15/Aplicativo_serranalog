@@ -6,9 +6,22 @@
     <meta name="theme-color" content="#0f172a">
     <title>Serranalog Manutenção - Login</title>
     <link rel="icon" href="assets/logo.png" type="image/png">
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <!-- Registra Service Worker para cache offline instantâneo -->
+    <script>
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('./sw.js').catch(() => {});
+            });
+        }
+    </script>
+
+    <!-- CSS Local (carrega em 0ms offline) -->
     <link rel="stylesheet" href="login.css">
+
+    <!-- CSS Externo não-bloqueante (nunca trava a abertura sem internet) -->
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" media="print" onload="this.media='all'">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" media="print" onload="this.media='all'">
 </head>
 <body class="dark-theme">
     <script src="core/js/config_manutencao.js"></script>
@@ -63,7 +76,7 @@
                         <div class="input-group">
                             <i class="fas fa-building"></i>
                             <select id="loginFilial" required>
-                                <option value="" disabled selected>Carregando bases do banco...</option>
+                                <option value="" disabled selected>Carregando bases...</option>
                             </select>
                         </div>
                         <div class="input-group">
@@ -105,7 +118,7 @@
 
                 <div class="footer-text">
                     <p>&copy; 2026 SERRANALOG FLORESTAL</p>
-                    <button type="button" class="btn-check-update" onclick="if(typeof verificarAtualizacaoAPK === 'function') verificarAtualizacaoAPK(true)">
+                    <button type="button" class="btn-check-update" onclick="if(typeof verificarAtualizacaoApp === 'function') verificarAtualizacaoApp(false); else if(typeof verificarAtualizacaoAPK === 'function') verificarAtualizacaoAPK(true);">
                         <i class="fas fa-sync-alt"></i> Verificar atualizações do App
                     </button>
                 </div>
@@ -113,10 +126,11 @@
         </div>
     </div>
 
-    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
-    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <script src="core/js/database.js"></script>
-    <script src="core/js/apk_updater.js"></script>
-    <script src="login.js"></script>
+    <!-- Scripts com defer para nunca travar a exibição do formulário sem internet -->
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11" defer></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
+    <script src="core/js/database.js" defer></script>
+    <script src="core/js/apk_updater.js" defer></script>
+    <script src="login.js" defer></script>
 </body>
 </html>

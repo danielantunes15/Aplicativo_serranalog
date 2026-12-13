@@ -1,4 +1,6 @@
-// ==================== login.js (APP MOBILE) ====================
+// ==================== login.js (APP MOBILE - ABERTURA INSTANTÂNEA OFFLINE) ====================
+
+const KEY_CACHE_FILIAIS = 'ccol_filiais_cache_v1';
 
 let usuarioTemporario = null;
 let listaFiliais = [];
@@ -36,6 +38,34 @@ function gerarCaptcha() {
     document.getElementById('captchaContainer').style.display = 'block';
 }
 
+function preencherSelectFiliais(filiais) {
+    const select = document.getElementById('loginFilial');
+    if (!select) return;
+
+    const valorAtual = select.value;
+    select.innerHTML = '<option value="" disabled selected>Selecione a Base/Filial...</option>';
+
+    (filiais || []).forEach(filial => {
+        const option = document.createElement('option');
+        option.value = filial.id;
+        option.textContent = filial.nome;
+        select.appendChild(option);
+    });
+
+    const optionGlobal = document.createElement('option');
+    optionGlobal.value = 'CENTRAL';
+    optionGlobal.textContent = 'ADMINISTRADOR';
+    optionGlobal.style.fontWeight = 'bold';
+    optionGlobal.style.color = '#ffffff';
+    select.appendChild(optionGlobal);
+
+    // Mantém seleção atual ou restaura a última filial usada no aparelho
+    const ultimaFilial = valorAtual || localStorage.getItem('ccol_ultima_filial');
+    if (ultimaFilial && Array.from(select.options).some(o => String(o.value) === String(ultimaFilial))) {
+        select.value = ultimaFilial;
+    }
+}
+
 document.addEventListener('DOMContentLoaded', () => {
     const sessaoSalva = localStorage.getItem('ccol_user_session');
     if (sessaoSalva) {
@@ -48,38 +78,59 @@ document.addEventListener('DOMContentLoaded', () => {
 async function carregarFiliaisDoBanco() {
     const select = document.getElementById('loginFilial');
     if (!select) return;
+
+    // 1. Restaura filiais do cache local instantaneamente (0ms, funciona sem internet)
     try {
-        if (typeof db.getFiliais === 'function') {
-            listaFiliais = await db.getFiliais();
-        } else if (window.supabaseClient) {
-            const { data } = await window.supabaseClient.from('filiais').select('*').eq('status', 'Ativa').order('nome', { ascending: true });
-            listaFiliais = data || [];
+        const cached = JSON.parse(localStorage.getItem(KEY_CACHE_FILIAIS) || '[]');
+        if (Array.isArray(cached) && cached.length > 0) {
+            listaFiliais = cached;
+            preencherSelectFiliais(listaFiliais);
         }
+    } catch (_) {}
 
-        select.innerHTML = '<option value="" disabled selected>Selecione a Base/Filial...</option>';
+    // Se estiver sem internet e não tiver cache, libera ao menos a opção ADMINISTRADOR
+    if (!navigator.onLine) {
+        if (listaFiliais.length === 0) {
+            preencherSelectFiliais([]);
+        }
+        return;
+    }
 
-        listaFiliais.forEach(filial => {
-            const option = document.createElement('option');
-            option.value = filial.id;
-            option.textContent = filial.nome;
-            select.appendChild(option);
-        });
+    // 2. Atualiza do banco em segundo plano com timeout de 3.5s para nunca travar
+    try {
+        const buscaRemota = (async () => {
+            if (typeof db !== 'undefined' && typeof db.getFiliais === 'function') {
+                return await db.getFiliais();
+            } else if (window.supabaseClient) {
+                const { data } = await window.supabaseClient
+                    .from('filiais')
+                    .select('*')
+                    .eq('status', 'Ativa')
+                    .order('nome', { ascending: true });
+                return data || [];
+            }
+            return [];
+        })();
 
-        const optionGlobal = document.createElement('option');
-        optionGlobal.value = 'CENTRAL';
-        optionGlobal.textContent = 'ADMINISTRADOR';
-        optionGlobal.style.fontWeight = 'bold';
-        optionGlobal.style.color = '#ffffff';
-        select.appendChild(optionGlobal);
+        const filiaisRemotas = await Promise.race([
+            buscaRemota,
+            new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 3500))
+        ]);
 
-        // Restaura a última filial utilizada no aparelho para agilizar o login
-        const ultimaFilial = localStorage.getItem('ccol_ultima_filial');
-        if (ultimaFilial && Array.from(select.options).some(o => String(o.value) === String(ultimaFilial))) {
-            select.value = ultimaFilial;
+        if (Array.isArray(filiaisRemotas) && filiaisRemotas.length > 0) {
+            listaFiliais = filiaisRemotas;
+            try {
+                localStorage.setItem(KEY_CACHE_FILIAIS, JSON.stringify(listaFiliais));
+            } catch (_) {}
+            preencherSelectFiliais(listaFiliais);
+        } else if (listaFiliais.length === 0) {
+            preencherSelectFiliais([]);
         }
     } catch (e) {
-        console.error(e);
-        select.innerHTML = '<option value="" disabled selected>Erro ao carregar filiais (verifique internet)</option>';
+        console.warn('[Login] Usando filiais em cache (sem resposta do servidor):', e.message);
+        if (listaFiliais.length === 0) {
+            select.innerHTML = '<option value="" disabled selected>Sem internet para carregar filiais</option>';
+        }
     }
 }
 
@@ -92,6 +143,11 @@ window.realizarLogin = async function(event) {
 
     if (!filialId) { alertaLogin('Atenção', 'Por favor, selecione uma filial válida.', 'warning'); return; }
     if (!userStr || !passStr) { alertaLogin('Atenção', 'Preencha seu usuário e senha.', 'warning'); return; }
+
+    if (!navigator.onLine) {
+        alertaLogin('Sem Internet', 'Para fazer o primeiro login é necessário estar conectado à internet. Depois de logado, o app funciona offline.', 'info');
+        return;
+    }
 
     if (tentativasFalhas >= 2) {
         const inputCaptcha = document.getElementById('loginCaptcha').value;
