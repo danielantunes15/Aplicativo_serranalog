@@ -1,18 +1,20 @@
-// ==================== core/js/menu.js (APP MOBILE - SERVIÇOS + ENTREGAS/EPI OFFLINE) ====================
+// ==================== core/js/menu.js (APP MOBILE - SERVIÇOS + ENTREGAS/EPI + COMBOIO OFFLINE) ====================
 
 window.MAPA_MENUS = [
     { id: 'servicos', label: 'Serviços', tituloTopo: 'Serviços (Oficina)', setor: 'Manutenção', icon: 'fas fa-toolbox' },
-    { id: 'almoxarifado_entregas', label: 'Entregas / EPI', tituloTopo: 'Entrega de Materiais & EPIs', setor: 'Almoxarifado', icon: 'fas fa-hard-hat' }
+    { id: 'almoxarifado_entregas', label: 'Entregas / EPI', tituloTopo: 'Entrega de Materiais & EPIs', setor: 'Almoxarifado', icon: 'fas fa-hard-hat' },
+    { id: 'comboio_abastecimento', label: 'Comboio', tituloTopo: 'Abastecimento Comboio', setor: 'Logística', icon: 'fas fa-gas-pump' }
 ];
 
 const pageCache = {};
 
 const ROTAS = {
     'servicos': 'modules/manutencao/servicos/servicos.html',
-    'almoxarifado_entregas': 'modules/almoxarifado/entregas_requisicoes/almoxarifado_entregas.html'
+    'almoxarifado_entregas': 'modules/almoxarifado/entregas_requisicoes/almoxarifado_entregas.html',
+    'comboio_abastecimento': 'modules/logistica/comboio_abastecimento/comboio_abastecimento.html'
 };
 
-const VERSAO_SISTEMA = "1.0.2-apk";
+const VERSAO_SISTEMA = "1.0.9-apk";
 const KEY_CACHE_PERMISSOES = "serranalog_permissoes_cache_v1";
 
 window.renderizarMenu = async function() {
@@ -140,6 +142,8 @@ window.navegarPara = async function(pagina, elementoClicado) {
             window.renderizarTelaServicos();
         } else if (pagina === 'almoxarifado_entregas' && typeof window.renderizarAlmoxarifadoEntregas === 'function') {
             window.renderizarAlmoxarifadoEntregas();
+        } else if (pagina === 'comboio_abastecimento' && typeof window.initComboioAbastecimento === 'function') {
+            window.initComboioAbastecimento();
         }
     } catch (error) {
         console.error('Erro ao carregar página:', error);
