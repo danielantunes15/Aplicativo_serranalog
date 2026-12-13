@@ -1,4 +1,4 @@
-// ==================== core/js/menu.js (APP MOBILE - SERVIÇOS + ENTREGAS/EPI + COMBOIO OFFLINE) ====================
+// ==================== core/js/menu.js (ABERTURA INSTANTÂNEA OFFLINE-FIRST) ====================
 
 window.MAPA_MENUS = [
     { id: 'servicos', label: 'Serviços', tituloTopo: 'Serviços (Oficina)', setor: 'Manutenção', icon: 'fas fa-toolbox' },
@@ -14,34 +14,20 @@ const ROTAS = {
     'comboio_abastecimento': 'modules/logistica/comboio_abastecimento/comboio_abastecimento.html'
 };
 
-const VERSAO_SISTEMA = "1.0.9-apk";
+const VERSAO_SISTEMA = "1.0.10-apk";
 const KEY_CACHE_PERMISSOES = "serranalog_permissoes_cache_v1";
 
-window.renderizarMenu = async function() {
+function lerPermissoesCacheLocal() {
+    try {
+        return JSON.parse(localStorage.getItem(KEY_CACHE_PERMISSOES) || '{}');
+    } catch (e) {
+        return {};
+    }
+}
+
+function aplicarPermissoesNaInterface(permissoesAtuais, navegarPrimeiro = true) {
     const bottomNav = document.getElementById('bottom-nav');
     if (!bottomNav) return;
-
-    let permissoesAtuais = {};
-    try {
-        if (navigator.onLine && typeof db !== 'undefined' && typeof db.getPermissoesDB === 'function') {
-            permissoesAtuais = await db.getPermissoesDB();
-            if (permissoesAtuais && Object.keys(permissoesAtuais).length > 0) {
-                localStorage.setItem(KEY_CACHE_PERMISSOES, JSON.stringify(permissoesAtuais));
-            }
-        } else if (typeof window.getPermissoes === 'function') {
-            permissoesAtuais = window.getPermissoes();
-        }
-    } catch (e) {
-        console.warn('[Menu] Falha ao buscar permissões online, usando cache local:', e);
-    }
-
-    if (!permissoesAtuais || Object.keys(permissoesAtuais).length === 0) {
-        try {
-            permissoesAtuais = JSON.parse(localStorage.getItem(KEY_CACHE_PERMISSOES) || '{}');
-        } catch (e) {
-            permissoesAtuais = {};
-        }
-    }
 
     const userRole = (typeof currentUser !== 'undefined' && currentUser && currentUser.role) ? currentUser.role : 'Operacional';
     const userKey = (typeof currentUser !== 'undefined' && currentUser) ? 'user_' + currentUser.id : '';
@@ -86,7 +72,6 @@ window.renderizarMenu = async function() {
         return;
     }
 
-    // Oculta a barra inferior quando existe apenas 1 menu, liberando mais área na tela
     if (menusLiberados.length <= 1) {
         bottomNav.style.display = 'none';
         bottomNav.innerHTML = '';
@@ -100,9 +85,44 @@ window.renderizarMenu = async function() {
         `).join('');
     }
 
-    const primeiroMenu = menusLiberados[0];
-    const primeiroBtn = bottomNav.querySelector(`[data-menu-id="${primeiroMenu.id}"]`);
-    window.navegarPara(primeiroMenu.id, primeiroBtn);
+    if (navegarPrimeiro) {
+        const primeiroMenu = menusLiberados[0];
+        const primeiroBtn = bottomNav.querySelector(`[data-menu-id="${primeiroMenu.id}"]`);
+        window.navegarPara(primeiroMenu.id, primeiroBtn);
+    }
+}
+
+window.renderizarMenu = async function() {
+    // 1. Renderiza INSTANTANEAMENTE com o cache local (0ms de espera, mesmo sem internet)
+    const permissoesLocais = lerPermissoesCacheLocal();
+    const temCache = Object.keys(permissoesLocais).length > 0;
+
+    if (temCache || !navigator.onLine) {
+        aplicarPermissoesNaInterface(permissoesLocais, true);
+    }
+
+    // 2. Atualiza permissões do banco em segundo plano (sem travar o app)
+    if (navigator.onLine && typeof db !== 'undefined' && typeof db.getPermissoesDB === 'function') {
+        try {
+            const permissoesRemotas = await Promise.race([
+                db.getPermissoesDB(),
+                new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 3500))
+            ]);
+            if (permissoesRemotas && Object.keys(permissoesRemotas).length > 0) {
+                const mudou = JSON.stringify(permissoesRemotas) !== JSON.stringify(permissoesLocais);
+                localStorage.setItem(KEY_CACHE_PERMISSOES, JSON.stringify(permissoesRemotas));
+                if (!temCache) {
+                    aplicarPermissoesNaInterface(permissoesRemotas, true);
+                } else if (mudou) {
+                    aplicarPermissoesNaInterface(permissoesRemotas, false);
+                }
+            }
+        } catch (e) {
+            if (!temCache) {
+                aplicarPermissoesNaInterface(permissoesLocais, true);
+            }
+        }
+    }
 };
 
 window.navegarPara = async function(pagina, elementoClicado) {
