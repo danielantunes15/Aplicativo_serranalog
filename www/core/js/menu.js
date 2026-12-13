@@ -1,4 +1,4 @@
-// ==================== core/js/menu.js (ABERTURA INSTANTÂNEA OFFLINE-FIRST) ====================
+// ==================== core/js/menu.js (ABERTURA INSTANTÂNEA + SKELETON LOADING + HAPTICS) ====================
 
 window.MAPA_MENUS = [
     { id: 'servicos', label: 'Serviços', tituloTopo: 'Serviços (Oficina)', setor: 'Manutenção', icon: 'fas fa-toolbox' },
@@ -14,7 +14,7 @@ const ROTAS = {
     'comboio_abastecimento': 'modules/logistica/comboio_abastecimento/comboio_abastecimento.html'
 };
 
-const VERSAO_SISTEMA = "1.0.10-apk";
+const VERSAO_SISTEMA = "1.1.0-apk";
 const KEY_CACHE_PERMISSOES = "serranalog_permissoes_cache_v1";
 
 function lerPermissoesCacheLocal() {
@@ -23,6 +23,22 @@ function lerPermissoesCacheLocal() {
     } catch (e) {
         return {};
     }
+}
+
+function htmlSkeletonModulo() {
+    return `
+        <div class="app-skeleton-wrap">
+            <div class="app-skeleton-box" style="height:58px;"></div>
+            <div class="app-skeleton-row">
+                <div class="app-skeleton-box" style="height:64px;"></div>
+                <div class="app-skeleton-box" style="height:64px;"></div>
+                <div class="app-skeleton-box" style="height:64px;"></div>
+            </div>
+            <div class="app-skeleton-box" style="height:44px;"></div>
+            <div class="app-skeleton-box" style="height:120px;"></div>
+            <div class="app-skeleton-box" style="height:120px;"></div>
+        </div>
+    `;
 }
 
 function aplicarPermissoesNaInterface(permissoesAtuais, navegarPrimeiro = true) {
@@ -93,7 +109,6 @@ function aplicarPermissoesNaInterface(permissoesAtuais, navegarPrimeiro = true) 
 }
 
 window.renderizarMenu = async function() {
-    // 1. Renderiza INSTANTANEAMENTE com o cache local (0ms de espera, mesmo sem internet)
     const permissoesLocais = lerPermissoesCacheLocal();
     const temCache = Object.keys(permissoesLocais).length > 0;
 
@@ -101,7 +116,6 @@ window.renderizarMenu = async function() {
         aplicarPermissoesNaInterface(permissoesLocais, true);
     }
 
-    // 2. Atualiza permissões do banco em segundo plano (sem travar o app)
     if (navigator.onLine && typeof db !== 'undefined' && typeof db.getPermissoesDB === 'function') {
         try {
             const permissoesRemotas = await Promise.race([
@@ -128,6 +142,10 @@ window.renderizarMenu = async function() {
 window.navegarPara = async function(pagina, elementoClicado) {
     if (!ROTAS[pagina]) return;
 
+    if (elementoClicado && typeof window.appVibrate === 'function') {
+        window.appVibrate(15);
+    }
+
     document.querySelectorAll('.bottom-nav-btn').forEach(el => el.classList.remove('active'));
     if (elementoClicado) {
         elementoClicado.classList.add('active');
@@ -144,12 +162,7 @@ window.navegarPara = async function(pagina, elementoClicado) {
 
     try {
         if (!pageCache[pagina]) {
-            mainContent.innerHTML = `
-                <div style="display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 55vh; color: #94a3b8; gap: 12px;">
-                    <i class="fas fa-circle-notch fa-spin fa-2x" style="color: #3b82f6;"></i>
-                    <span style="font-weight: 600;">Carregando ${menuInfo ? menuInfo.label : ''}...</span>
-                </div>
-            `;
+            mainContent.innerHTML = htmlSkeletonModulo();
             const response = await fetch(`${ROTAS[pagina]}?v=${VERSAO_SISTEMA}`);
             if (!response.ok) throw new Error('Página não encontrada: ' + ROTAS[pagina]);
             pageCache[pagina] = await response.text();
@@ -164,6 +177,10 @@ window.navegarPara = async function(pagina, elementoClicado) {
             window.renderizarAlmoxarifadoEntregas();
         } else if (pagina === 'comboio_abastecimento' && typeof window.initComboioAbastecimento === 'function') {
             window.initComboioAbastecimento();
+        }
+
+        if (typeof window.atualizarBadgeSyncGlobal === 'function') {
+            window.atualizarBadgeSyncGlobal();
         }
     } catch (error) {
         console.error('Erro ao carregar página:', error);

@@ -89,11 +89,30 @@ jobs:
         with:
           path: ota_publish
 
-      - name: Compilar APK
+      - name: Compilar APK (Release assinado se configurado, ou Debug)
+        id: build_apk
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           cd android
           chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "Keystore detectada: gerando APK Release assinado..."
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release.keystore"
+            ./gradlew assembleRelease --no-daemon \
+              -Pandroid.injected.signing.store.file="$RUNNER_TEMP/release.keystore" \
+              -Pandroid.injected.signing.store.password="$ANDROID_KEYSTORE_PASSWORD" \
+              -Pandroid.injected.signing.key.alias="$ANDROID_KEY_ALIAS" \
+              -Pandroid.injected.signing.key.password="$ANDROID_KEY_PASSWORD"
+            echo "apk_path=android/app/build/outputs/apk/release/app-release.apk" >> $GITHUB_OUTPUT
+          else
+            echo "Sem Keystore nos Secrets: gerando APK Debug..."
+            ./gradlew assembleDebug --no-daemon
+            echo "apk_path=android/app/build/outputs/apk/debug/app-debug.apk" >> $GITHUB_OUTPUT
+          fi
 
       - name: Publicar Release no GitHub (OTA + APK)
         uses: softprops/action-gh-release@v2
@@ -103,7 +122,7 @@ jobs:
           body: Atualização automática gerada a partir do www/version.json.
           files: |
             dist.zip
-            android/app/build/outputs/apk/debug/app-debug.apk
+            ${{ steps.build_apk.outputs.apk_path }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
@@ -111,7 +130,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: serranalog-apk
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          path: ${{ steps.build_apk.outputs.apk_path }}
 
   deploy-pages:
     needs: build
