@@ -221,7 +221,7 @@
             100% { background-position: -200% 0; }
         }
 
-        /* Bottom Sheets Globais (Central Sync e Perfil) */
+        /* Bottom Sheets Globais (Menu, Central Sync e Perfil) */
         .native-sheet-backdrop {
             display: none;
             position: fixed;
@@ -235,6 +235,9 @@
         .native-sheet-panel {
             width: 100%;
             max-width: 560px;
+            max-height: 86vh;
+            display: flex;
+            flex-direction: column;
             background: #1e293b;
             border-top: 1px solid rgba(148, 163, 184, 0.22);
             border-radius: 24px 24px 0 0;
@@ -253,12 +256,14 @@
             border-radius: 999px;
             background: #475569;
             margin: 0 auto 14px auto;
+            flex-shrink: 0;
         }
         .native-sheet-head {
             display: flex;
             align-items: center;
             justify-content: space-between;
             margin-bottom: 14px;
+            flex-shrink: 0;
         }
         .native-sheet-head h3 {
             margin: 0;
@@ -313,6 +318,120 @@
             margin-bottom: 8px;
         }
         .native-sheet-btn:active { transform: scale(0.98); }
+
+        /* Drawer de Todos os Módulos (Agrupado por Setor) */
+        .menu-drawer-search {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            background: #0f172a;
+            border: 1px solid #334155;
+            border-radius: 12px;
+            padding: 0 12px;
+            height: 44px;
+            margin-bottom: 14px;
+            flex-shrink: 0;
+        }
+        .menu-drawer-search:focus-within { border-color: #38bdf8; }
+        .menu-drawer-search i { color: #64748b; font-size: 0.9rem; }
+        .menu-drawer-search input {
+            flex: 1;
+            background: transparent;
+            border: none;
+            color: #f8fafc;
+            font-size: 0.9rem;
+            outline: none;
+        }
+        .menu-drawer-search input::placeholder { color: #64748b; }
+
+        .menu-drawer-scroll {
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+            padding-bottom: 6px;
+        }
+        .menu-sector-title {
+            font-size: 0.72rem;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.6px;
+            color: #94a3b8;
+            margin-bottom: 8px;
+            padding-left: 2px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .menu-sector-title::before {
+            content: '';
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: #10b981;
+        }
+        .menu-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 10px;
+        }
+        .menu-grid-card {
+            background: #0f172a;
+            border: 1px solid #334155;
+            border-radius: 14px;
+            padding: 13px 12px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            text-align: left;
+            color: #e2e8f0;
+            cursor: pointer;
+            transition: transform 0.12s ease, border-color 0.15s ease;
+        }
+        .menu-grid-card:active { transform: scale(0.96); }
+        .menu-grid-card.active {
+            background: rgba(16, 185, 129, 0.14);
+            border-color: #10b981;
+            color: #fff;
+        }
+        .menu-grid-icon {
+            width: 38px;
+            height: 38px;
+            border-radius: 11px;
+            background: rgba(56, 189, 248, 0.14);
+            color: #38bdf8;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1rem;
+            flex-shrink: 0;
+        }
+        .menu-grid-card.active .menu-grid-icon {
+            background: #10b981;
+            color: #0f172a;
+        }
+        .menu-grid-text {
+            min-width: 0;
+            flex: 1;
+        }
+        .menu-grid-text strong {
+            display: block;
+            font-size: 0.84rem;
+            font-weight: 800;
+            line-height: 1.2;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .menu-grid-text span {
+            display: block;
+            font-size: 0.69rem;
+            color: #94a3b8;
+            margin-top: 2px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
 
         /* Toast de saída (duplo toque no Voltar) */
         #nativeExitToast {
@@ -419,6 +538,24 @@
         <!-- Barra de Navegação Inferior Fixa -->
         <nav id="bottom-nav" class="mobile-bottom-nav"></nav>
 
+    </div>
+
+    <!-- BOTTOM SHEET: MENU DE TODOS OS MÓDULOS (AGRUPADO POR SETOR) -->
+    <div id="modalMenuApp" class="native-sheet-backdrop" onclick="if(event.target===this) fecharDrawerMenuApp()">
+        <div class="native-sheet-panel">
+            <div class="native-sheet-handle"></div>
+            <div class="native-sheet-head">
+                <h3><i class="fas fa-th-large" style="color:#10b981;"></i> Todos os Módulos</h3>
+                <button type="button" class="native-sheet-close" onclick="fecharDrawerMenuApp()">&times;</button>
+            </div>
+
+            <div class="menu-drawer-search">
+                <i class="fas fa-search"></i>
+                <input type="text" id="inputBuscaMenuApp" placeholder="Buscar módulo ou setor..." oninput="filtrarDrawerMenuApp()" autocomplete="off">
+            </div>
+
+            <div id="listaSetoresMenuApp" class="menu-drawer-scroll"></div>
+        </div>
     </div>
 
     <!-- BOTTOM SHEET: CENTRAL DE SINCRONIZAÇÃO UNIFICADA -->

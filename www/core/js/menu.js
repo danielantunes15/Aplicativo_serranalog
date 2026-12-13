@@ -1,4 +1,4 @@
-// ==================== core/js/menu.js (ABERTURA INSTANTÂNEA + SKELETON LOADING + HAPTICS) ====================
+// ==================== core/js/menu.js (NAVEGAÇÃO HÍBRIDA ESCALÁVEL + DRAWER POR SETOR) ====================
 
 window.MAPA_MENUS = [
     { id: 'servicos', label: 'Serviços', tituloTopo: 'Serviços (Oficina)', setor: 'Manutenção', icon: 'fas fa-toolbox' },
@@ -14,8 +14,12 @@ const ROTAS = {
     'comboio_abastecimento': 'modules/logistica/comboio_abastecimento/comboio_abastecimento.html'
 };
 
-const VERSAO_SISTEMA = "1.1.0-apk";
+const MAX_ATALHOS_BARRA = 3;
+const VERSAO_SISTEMA = "1.1.1-apk";
 const KEY_CACHE_PERMISSOES = "serranalog_permissoes_cache_v1";
+
+let menusLiberadosAtuais = [];
+let paginaAtivaAtual = null;
 
 function lerPermissoesCacheLocal() {
     try {
@@ -40,6 +44,88 @@ function htmlSkeletonModulo() {
         </div>
     `;
 }
+
+function normalizarBuscaMenu(txt) {
+    return String(txt || '')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase()
+        .trim();
+}
+
+function renderizarConteudoDrawerMenu(termoBusca = '') {
+    const container = document.getElementById('listaSetoresMenuApp');
+    if (!container) return;
+
+    const termo = normalizarBuscaMenu(termoBusca);
+    const filtrados = menusLiberadosAtuais.filter(m => {
+        if (!termo) return true;
+        return (
+            normalizarBuscaMenu(m.label).includes(termo) ||
+            normalizarBuscaMenu(m.tituloTopo).includes(termo) ||
+            normalizarBuscaMenu(m.setor).includes(termo)
+        );
+    });
+
+    if (filtrados.length === 0) {
+        container.innerHTML = `
+            <div style="text-align:center; color:#64748b; padding:28px 12px; font-size:0.86rem;">
+                Nenhum módulo encontrado para "${termoBusca}".
+            </div>
+        `;
+        return;
+    }
+
+    // Agrupa automaticamente os módulos pelo campo "setor"
+    const grupos = {};
+    filtrados.forEach(menu => {
+        const setor = menu.setor || 'Geral';
+        if (!grupos[setor]) grupos[setor] = [];
+        grupos[setor].push(menu);
+    });
+
+    container.innerHTML = Object.entries(grupos).map(([setor, itens]) => `
+        <div class="menu-sector-block">
+            <div class="menu-sector-title">${setor}</div>
+            <div class="menu-grid">
+                ${itens.map(m => `
+                    <button type="button" class="menu-grid-card ${paginaAtivaAtual === m.id ? 'active' : ''}" onclick="selecionarModuloDoDrawer('${m.id}')">
+                        <div class="menu-grid-icon"><i class="${m.icon}"></i></div>
+                        <div class="menu-grid-text">
+                            <strong>${m.label}</strong>
+                            <span>${m.tituloTopo || m.setor}</span>
+                        </div>
+                    </button>
+                `).join('')}
+            </div>
+        </div>
+    `).join('');
+}
+
+window.abrirDrawerMenuApp = function() {
+    if (typeof window.appVibrate === 'function') window.appVibrate(15);
+    const inp = document.getElementById('inputBuscaMenuApp');
+    if (inp) inp.value = '';
+    renderizarConteudoDrawerMenu('');
+    const modal = document.getElementById('modalMenuApp');
+    if (modal) modal.style.display = 'flex';
+};
+
+window.fecharDrawerMenuApp = function() {
+    const modal = document.getElementById('modalMenuApp');
+    if (modal) modal.style.display = 'none';
+};
+
+window.filtrarDrawerMenuApp = function() {
+    const inp = document.getElementById('inputBuscaMenuApp');
+    renderizarConteudoDrawerMenu(inp ? inp.value : '');
+};
+
+window.selecionarModuloDoDrawer = function(pagina) {
+    window.fecharDrawerMenuApp();
+    const btnBarra = document.querySelector(`#bottom-nav [data-menu-id="${pagina}"]`);
+    window.navegarPara(pagina, btnBarra || null);
+};
 
 function aplicarPermissoesNaInterface(permissoesAtuais, navegarPrimeiro = true) {
     const bottomNav = document.getElementById('bottom-nav');
@@ -70,6 +156,7 @@ function aplicarPermissoesNaInterface(permissoesAtuais, navegarPrimeiro = true) 
     const isAdmin = isGlobalAdmin || userRole === 'Admin';
 
     const menusLiberados = window.MAPA_MENUS.filter(menu => isAdmin || meusMenus.includes(menu.id));
+    menusLiberadosAtuais = menusLiberados;
 
     if (menusLiberados.length === 0) {
         bottomNav.style.display = 'none';
@@ -92,19 +179,41 @@ function aplicarPermissoesNaInterface(permissoesAtuais, navegarPrimeiro = true) 
         bottomNav.style.display = 'none';
         bottomNav.innerHTML = '';
     } else {
+        // Exibe até 3 atalhos principais + botão "Menu" (quando há 3 ou mais módulos)
+        const atalhosPrincipais = menusLiberados.slice(0, MAX_ATALHOS_BARRA);
+        const mostrarBotaoMenu = menusLiberados.length >= 3;
+
         bottomNav.style.display = 'flex';
-        bottomNav.innerHTML = menusLiberados.map(menu => `
+        bottomNav.innerHTML = atalhosPrincipais.map(menu => `
             <button type="button" class="bottom-nav-btn" data-menu-id="${menu.id}" onclick="navegarPara('${menu.id}', this)">
                 <i class="${menu.icon}"></i>
                 <span>${menu.label}</span>
             </button>
-        `).join('');
+        `).join('') + (mostrarBotaoMenu ? `
+            <button type="button" class="bottom-nav-btn" data-menu-id="__menu__" onclick="abrirDrawerMenuApp()">
+                <i class="fas fa-th-large"></i>
+                <span>Menu</span>
+            </button>
+        ` : '');
     }
 
     if (navegarPrimeiro) {
         const primeiroMenu = menusLiberados[0];
         const primeiroBtn = bottomNav.querySelector(`[data-menu-id="${primeiroMenu.id}"]`);
         window.navegarPara(primeiroMenu.id, primeiroBtn);
+    } else if (paginaAtivaAtual) {
+        destacarBotaoBarra(paginaAtivaAtual);
+    }
+}
+
+function destacarBotaoBarra(pagina) {
+    document.querySelectorAll('.bottom-nav-btn').forEach(el => el.classList.remove('active'));
+    const btnDireto = document.querySelector(`#bottom-nav [data-menu-id="${pagina}"]`);
+    if (btnDireto) {
+        btnDireto.classList.add('active');
+    } else {
+        const btnMenu = document.querySelector('#bottom-nav [data-menu-id="__menu__"]');
+        if (btnMenu) btnMenu.classList.add('active');
     }
 }
 
@@ -146,10 +255,8 @@ window.navegarPara = async function(pagina, elementoClicado) {
         window.appVibrate(15);
     }
 
-    document.querySelectorAll('.bottom-nav-btn').forEach(el => el.classList.remove('active'));
-    if (elementoClicado) {
-        elementoClicado.classList.add('active');
-    }
+    paginaAtivaAtual = pagina;
+    destacarBotaoBarra(pagina);
 
     const menuInfo = window.MAPA_MENUS.find(m => m.id === pagina);
     const tituloEl = document.getElementById('appHeaderTitle');
