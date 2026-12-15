@@ -3,7 +3,8 @@
 window.MAPA_MENUS = [
     { id: 'servicos', label: 'Serviços', tituloTopo: 'Serviços (Oficina)', setor: 'Manutenção', icon: 'fas fa-toolbox' },
     { id: 'almoxarifado_entregas', label: 'Entregas / EPI', tituloTopo: 'Entrega de Materiais & EPIs', setor: 'Almoxarifado', icon: 'fas fa-hard-hat' },
-    { id: 'comboio_abastecimento', label: 'Comboio', tituloTopo: 'Abastecimento Comboio', setor: 'Logística', icon: 'fas fa-gas-pump' }
+    { id: 'comboio_abastecimento', label: 'Comboio', tituloTopo: 'Abastecimento Comboio', setor: 'Logística', icon: 'fas fa-gas-pump' },
+    { id: 'campo_controle_baterias', label: 'Baterias', tituloTopo: 'Baterias — Campo & Gruas', setor: 'Campo', icon: 'fas fa-car-battery' }
 ];
 
 const pageCache = {};
@@ -11,11 +12,12 @@ const pageCache = {};
 const ROTAS = {
     'servicos': 'modules/manutencao/servicos/servicos.html',
     'almoxarifado_entregas': 'modules/almoxarifado/entregas_requisicoes/almoxarifado_entregas.html',
-    'comboio_abastecimento': 'modules/logistica/comboio_abastecimento/comboio_abastecimento.html'
+    'comboio_abastecimento': 'modules/logistica/comboio_abastecimento/comboio_abastecimento.html',
+    'campo_controle_baterias': 'modules/campo/controle_baterias/controle_baterias.html'
 };
 
 const MAX_ATALHOS_BARRA = 3;
-const VERSAO_SISTEMA = "1.1.1-apk";
+const VERSAO_SISTEMA = "1.1.2-apk";
 const KEY_CACHE_PERMISSOES = "serranalog_permissoes_cache_v1";
 
 let menusLiberadosAtuais = [];
@@ -256,6 +258,7 @@ window.navegarPara = async function(pagina, elementoClicado) {
     }
 
     paginaAtivaAtual = pagina;
+    window.__paginaAtualApp = pagina;
     destacarBotaoBarra(pagina);
 
     const menuInfo = window.MAPA_MENUS.find(m => m.id === pagina);
@@ -284,6 +287,8 @@ window.navegarPara = async function(pagina, elementoClicado) {
             window.renderizarAlmoxarifadoEntregas();
         } else if (pagina === 'comboio_abastecimento' && typeof window.initComboioAbastecimento === 'function') {
             window.initComboioAbastecimento();
+        } else if (pagina === 'campo_controle_baterias' && typeof window.initCampoControleBaterias === 'function') {
+            window.initCampoControleBaterias();
         }
 
         if (typeof window.atualizarBadgeSyncGlobal === 'function') {
