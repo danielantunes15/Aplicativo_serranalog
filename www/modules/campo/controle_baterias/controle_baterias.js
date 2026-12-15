@@ -1,13 +1,15 @@
-// ==================== www/modules/campo/controle_baterias/controle_baterias.js (VERSÃO APP CAMPO) ====================
+// ==================== www/modules/campo/controle_baterias/controle_baterias.js (VERSÃO APP CAMPO — 100% OFFLINE + SYNC) ====================
 
 (function() {
     const HORAS_CICLO_PADRAO = 72;
     const MS_CICLO_PADRAO = HORAS_CICLO_PADRAO * 60 * 60 * 1000;
     const KEY_CACHE_BAT = 'serranalog_app_baterias_cache_v1';
+    const KEY_FILA_BAT = 'serranalog_app_baterias_fila_offline_v1';
 
     let bateriasCache = [];
     let gruasAtivasCache = [];
     let timerAtualizacaoApp = null;
+    let sincronizandoAgora = false;
 
     function getClient() {
         return window.supabaseClient || (window.db && window.db.supabase) || window.supabase;
@@ -111,6 +113,7 @@
         };
     }
 
+    // ==================== CACHE LOCAL E FILA OFFLINE ====================
     function salvarCacheLocal() {
         try {
             localStorage.setItem(KEY_CACHE_BAT, JSON.stringify({
@@ -133,15 +136,157 @@
         return false;
     }
 
+    function lerFilaOffline() {
+        try {
+            const arr = JSON.parse(localStorage.getItem(KEY_FILA_BAT) || '[]');
+            return Array.isArray(arr) ? arr : [];
+        } catch (e) {
+            return [];
+        }
+    }
+
+    function salvarFilaOffline(fila) {
+        try {
+            localStorage.setItem(KEY_FILA_BAT, JSON.stringify(fila));
+        } catch (e) {}
+        renderizarBannerPendenciasApp();
+        if (typeof window.atualizarBadgeSyncGlobal === 'function') {
+            window.atualizarBadgeSyncGlobal();
+        }
+    }
+
+    function enfileirarOperacaoOffline(op) {
+        const fila = lerFilaOffline();
+        fila.push({
+            id_local: 'bat_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
+            criado_em: new Date().toISOString(),
+            ...op
+        });
+        salvarFilaOffline(fila);
+    }
+
+    window.getPendenciasBateriasOffline = function() {
+        return lerFilaOffline().length;
+    };
+
+    function renderizarBannerPendenciasApp() {
+        const container = document.getElementById('listaAppBatGruas');
+        if (!container) return;
+
+        let banner = document.getElementById('bannerSyncBatOffline');
+        const qtd = lerFilaOffline().length;
+
+        if (qtd === 0) {
+            if (banner) banner.remove();
+            return;
+        }
+
+        if (!banner) {
+            banner = document.createElement('div');
+            banner.id = 'bannerSyncBatOffline';
+            banner.className = 'mb-3 p-3 rounded-xl bg-amber-500/15 border border-amber-500/40 flex items-center justify-between gap-2 text-xs text-amber-200';
+            container.parentNode.insertBefore(banner, container);
+        }
+
+        banner.innerHTML = `
+            <div class="flex items-center gap-2">
+                <i class="fas fa-cloud-upload-alt text-amber-400 text-sm"></i>
+                <span><strong>${qtd}</strong> lançamento(s) salvo(s) offline aguardando sincronização.</span>
+            </div>
+            <button type="button" onclick="sincronizarBateriasOffline(true)" class="px-2.5 py-1.5 rounded-lg bg-amber-500 text-slate-950 font-extrabold text-[11px] shrink-0 active:scale-95">
+                Sincronizar
+            </button>
+        `;
+    }
+
+    async function executarOperacaoNoSupabase(client, op) {
+        if (op.acao === 'TROCA') {
+            const { error: errInst } = await client.from('campo_baterias').update(op.updInst).eq('id', op.batInstId);
+            if (errInst) throw errInst;
+
+            if (op.batRetId && op.updRet) {
+                const { error: errRet } = await client.from('campo_baterias').update(op.updRet).eq('id', op.batRetId);
+                if (errRet) throw errRet;
+            }
+
+            const { error: errMov } = await client.from('campo_baterias_movimentacoes').insert([op.movPayload]);
+            if (errMov) throw errMov;
+        } else if (op.acao === 'ENVIO_ALMOX') {
+            const { error: errUpd } = await client.from('campo_baterias').update(op.updBat).eq('id', op.batId);
+            if (errUpd) throw errUpd;
+
+            const { error: errMov } = await client.from('campo_baterias_movimentacoes').insert([op.movPayload]);
+            if (errMov) throw errMov;
+        }
+    }
+
+    window.sincronizarBateriasOffline = async function(feedback = false) {
+        if (sincronizandoAgora) return { sincronizados: 0, pendentes: lerFilaOffline().length };
+        const fila = lerFilaOffline();
+        if (fila.length === 0) {
+            if (feedback) notificarApp('Nenhuma pendência de baterias para sincronizar.', 'info');
+            return { sincronizados: 0, pendentes: 0 };
+        }
+        if (!navigator.onLine) {
+            if (feedback) notificarApp('Sem internet no momento. Os dados seguem salvos no aparelho.', 'warning');
+            return { sincronizados: 0, pendentes: fila.length };
+        }
+
+        const client = getClient();
+        if (!client) return { sincronizados: 0, pendentes: fila.length };
+
+        sincronizandoAgora = true;
+        const restantes = [];
+        let enviados = 0;
+
+        try {
+            for (const op of fila) {
+                try {
+                    await executarOperacaoNoSupabase(client, op);
+                    enviados++;
+                } catch (err) {
+                    console.warn('[App Baterias Sync] Falha ao sincronizar item:', op.id_local, err);
+                    restantes.push(op);
+                }
+            }
+
+            salvarFilaOffline(restantes);
+
+            if (enviados > 0) {
+                notificarApp(`${enviados} lançamento(s) de bateria sincronizado(s)!`, 'success');
+                await window.carregarDadosBateriasApp(false);
+            } else if (feedback && restantes.length > 0) {
+                notificarApp('Não foi possível sincronizar agora. Tentaremos novamente quando o sinal estabilizar.', 'warning');
+            }
+        } finally {
+            sincronizandoAgora = false;
+        }
+
+        return { sincronizados: enviados, pendentes: restantes.length };
+    };
+
+    // Dispara sincronização automática sempre que a internet voltar
+    window.addEventListener('online', () => {
+        if (lerFilaOffline().length > 0) {
+            window.sincronizarBateriasOffline(false);
+        }
+    });
+
     // ==================== INICIALIZAÇÃO ====================
     window.initCampoControleBaterias = async function() {
         if (timerAtualizacaoApp) clearInterval(timerAtualizacaoApp);
 
-        // Renderiza imediatamente do cache local se existir (abertura instantânea no Android)
+        // Renderiza imediatamente do cache local (abertura instantânea offline)
         if (carregarCacheLocal()) {
             atualizarKPIsApp();
             window.renderizarPainelGruasApp();
             renderizarTransitoApp();
+            renderizarBannerPendenciasApp();
+        }
+
+        // Se estiver online e houver pendências, sincroniza primeiro antes de baixar do servidor
+        if (navigator.onLine && lerFilaOffline().length > 0) {
+            await window.sincronizarBateriasOffline(false);
         }
 
         await window.carregarDadosBateriasApp(false);
@@ -154,13 +299,24 @@
             window.renderizarPainelGruasApp();
             renderizarTransitoApp();
             atualizarKPIsApp();
+            renderizarBannerPendenciasApp();
         }, 60000);
     };
 
     window.carregarDadosBateriasApp = async function(feedback = false) {
         if (!navigator.onLine) {
-            if (feedback) notificarApp('Sem internet. Exibindo últimos dados salvos.', 'warning');
+            renderizarBannerPendenciasApp();
+            if (feedback) notificarApp('Sem internet. Exibindo dados salvos no aparelho.', 'warning');
             return;
+        }
+
+        // Evita sobrescrever cache local se ainda houver fila pendente
+        if (lerFilaOffline().length > 0) {
+            await window.sincronizarBateriasOffline(false);
+            if (lerFilaOffline().length > 0) {
+                renderizarBannerPendenciasApp();
+                return;
+            }
         }
 
         const client = getClient();
@@ -208,6 +364,7 @@
             atualizarKPIsApp();
             window.renderizarPainelGruasApp();
             renderizarTransitoApp();
+            renderizarBannerPendenciasApp();
 
             if (feedback) notificarApp('Status atualizado!', 'info');
         } catch (err) {
@@ -482,11 +639,6 @@
     };
 
     window.salvarTrocaBateriaApp = async function() {
-        if (!navigator.onLine) {
-            notificarApp('Conecte-se à internet para registrar a troca.', 'warning');
-            return;
-        }
-
         const client = getClient();
         const grua = document.getElementById('appTrocaGrua').value.trim().toUpperCase();
         const batRetId = document.getElementById('appTrocaBatRetirada').value || null;
@@ -515,66 +667,79 @@
         const proxTroca = new Date(agora.getTime() + MS_CICLO_PADRAO);
         const usuario = getUsuarioLogadoNome();
 
+        const updInst = {
+            status: 'INSTALADA',
+            grua_atual: grua,
+            instalada_em: agora.toISOString(),
+            previsao_troca_em: proxTroca.toISOString(),
+            inicio_carga_em: null,
+            previsao_fim_carga_em: null,
+            enviado_transito_em: null,
+            origem_transito: null,
+            updated_at: agora.toISOString()
+        };
+
+        const updRet = batRetId ? {
+            status: 'EM_TRANSITO',
+            grua_atual: null,
+            instalada_em: null,
+            previsao_troca_em: null,
+            inicio_carga_em: null,
+            previsao_fim_carga_em: null,
+            retirado_por: retiradoPor || usuario,
+            transportador_por: transportador,
+            enviado_transito_em: agora.toISOString(),
+            origem_transito: grua,
+            recebido_por: null,
+            recebido_em: null,
+            enviado_carga_por: retiradoPor || usuario,
+            updated_at: agora.toISOString()
+        } : null;
+
+        const movPayload = {
+            filial_id: getFilialAtual(),
+            tipo: 'TROCA_GRUA',
+            grua,
+            bateria_retirada_id: batRetId,
+            bateria_retirada_codigo: batRet ? batRet.codigo : null,
+            bateria_instalada_id: batInstId,
+            bateria_instalada_codigo: batInst ? batInst.codigo : null,
+            enviado_por: retiradoPor || usuario,
+            retirado_por: retiradoPor || usuario,
+            transportador_por: transportador || null,
+            responsavel_troca: retiradoPor || usuario,
+            horimetro_grua: horimetro ? parseFloat(horimetro) : null,
+            motivo,
+            observacoes: obs || (batRetId ? 'Troca lançada via App. Bateria retirada enviada ao almoxarifado.' : 'Instalação lançada via App.'),
+            data_movimentacao: agora.toISOString()
+        };
+
+        const operacao = { acao: 'TROCA', batInstId, updInst, batRetId, updRet, movPayload };
+
+        // Atualiza imediatamente o cache local (funciona online e offline)
+        if (batInst) Object.assign(batInst, updInst);
+        if (batRet && updRet) Object.assign(batRet, updRet);
+        salvarCacheLocal();
+        atualizarKPIsApp();
+        window.renderizarPainelGruasApp();
+        renderizarTransitoApp();
+
         try {
-            // 1. Bateria instalada inicia ciclo de 72h na grua
-            const { error: errInst } = await client.from('campo_baterias').update({
-                status: 'INSTALADA',
-                grua_atual: grua,
-                instalada_em: agora.toISOString(),
-                previsao_troca_em: proxTroca.toISOString(),
-                inicio_carga_em: null,
-                previsao_fim_carga_em: null,
-                enviado_transito_em: null,
-                origem_transito: null,
-                updated_at: agora.toISOString()
-            }).eq('id', batInstId);
-            if (errInst) throw errInst;
-
-            // 2. Bateria retirada entra em TRÂNSITO aguardando recebimento no almoxarifado
-            if (batRetId) {
-                const { error: errRet } = await client.from('campo_baterias').update({
-                    status: 'EM_TRANSITO',
-                    grua_atual: null,
-                    instalada_em: null,
-                    previsao_troca_em: null,
-                    inicio_carga_em: null,
-                    previsao_fim_carga_em: null,
-                    retirado_por: retiradoPor || usuario,
-                    transportador_por: transportador,
-                    enviado_transito_em: agora.toISOString(),
-                    origem_transito: grua,
-                    recebido_por: null,
-                    recebido_em: null,
-                    enviado_carga_por: retiradoPor || usuario,
-                    updated_at: agora.toISOString()
-                }).eq('id', batRetId);
-                if (errRet) throw errRet;
+            if (navigator.onLine && client) {
+                await executarOperacaoNoSupabase(client, operacao);
+                window.fecharModalBatApp('modalAppBatTroca');
+                notificarApp(`Troca registrada na ${grua}!`);
+                await window.carregarDadosBateriasApp(false);
+            } else {
+                enfileirarOperacaoOffline(operacao);
+                window.fecharModalBatApp('modalAppBatTroca');
+                notificarApp(`Salvo OFFLINE! Será sincronizado quando houver internet.`, 'warning');
             }
-
-            // 3. Registra movimentação no histórico
-            await client.from('campo_baterias_movimentacoes').insert([{
-                filial_id: getFilialAtual(),
-                tipo: 'TROCA_GRUA',
-                grua,
-                bateria_retirada_id: batRetId,
-                bateria_retirada_codigo: batRet ? batRet.codigo : null,
-                bateria_instalada_id: batInstId,
-                bateria_instalada_codigo: batInst ? batInst.codigo : null,
-                enviado_por: retiradoPor || usuario,
-                retirado_por: retiradoPor || usuario,
-                transportador_por: transportador || null,
-                responsavel_troca: retiradoPor || usuario,
-                horimetro_grua: horimetro ? parseFloat(horimetro) : null,
-                motivo,
-                observacoes: obs || (batRetId ? 'Troca lançada via App. Bateria retirada enviada ao almoxarifado.' : 'Instalação lançada via App.'),
-                data_movimentacao: agora.toISOString()
-            }]);
-
-            window.fecharModalBatApp('modalAppBatTroca');
-            notificarApp(`Troca registrada na ${grua}!`);
-            await window.carregarDadosBateriasApp(false);
         } catch (err) {
-            notificarApp('Erro ao salvar troca: ' + (err.message || err), 'error');
+            // Se falhou por instabilidade de rede, guarda na fila offline
+            enfileirarOperacaoOffline(operacao);
+            window.fecharModalBatApp('modalAppBatTroca');
+            notificarApp(`Sem sinal estável: salvo na fila offline para sincronizar depois.`, 'warning');
         } finally {
             if (btn) btn.disabled = false;
         }
@@ -596,11 +761,6 @@
     };
 
     window.salvarEnvioAlmoxApp = async function() {
-        if (!navigator.onLine) {
-            notificarApp('Conecte-se à internet para registrar o envio.', 'warning');
-            return;
-        }
-
         const client = getClient();
         const batId = document.getElementById('appEnvioBatSelect').value;
         const retiradoPor = document.getElementById('appEnvioRetiradoPor').value.trim();
@@ -618,44 +778,61 @@
         const bat = bateriasCache.find(b => b.id === batId);
         const agora = new Date();
 
+        const updBat = {
+            status: 'EM_TRANSITO',
+            grua_atual: null,
+            instalada_em: null,
+            previsao_troca_em: null,
+            inicio_carga_em: null,
+            previsao_fim_carga_em: null,
+            retirado_por: retiradoPor,
+            transportador_por: transportador,
+            enviado_transito_em: agora.toISOString(),
+            origem_transito: bat?.grua_atual || 'Campo / Avulso',
+            recebido_por: null,
+            recebido_em: null,
+            enviado_carga_por: retiradoPor,
+            updated_at: agora.toISOString()
+        };
+
+        const movPayload = {
+            filial_id: getFilialAtual(),
+            tipo: 'ENVIO_TRANSITO',
+            grua: bat?.grua_atual || null,
+            bateria_retirada_id: batId,
+            bateria_retirada_codigo: bat?.codigo || null,
+            enviado_por: retiradoPor,
+            retirado_por: retiradoPor,
+            transportador_por: transportador,
+            responsavel_troca: retiradoPor,
+            data_movimentacao: agora.toISOString(),
+            observacoes: obs || `Enviada ao almoxarifado via App por ${retiradoPor} (Transp: ${transportador}).`
+        };
+
+        const operacao = { acao: 'ENVIO_ALMOX', batId, updBat, movPayload };
+
+        // Atualiza imediatamente o cache local
+        if (bat) Object.assign(bat, updBat);
+        salvarCacheLocal();
+        atualizarKPIsApp();
+        window.renderizarPainelGruasApp();
+        renderizarTransitoApp();
+
         try {
-            const { error: errUpd } = await client.from('campo_baterias').update({
-                status: 'EM_TRANSITO',
-                grua_atual: null,
-                instalada_em: null,
-                previsao_troca_em: null,
-                inicio_carga_em: null,
-                previsao_fim_carga_em: null,
-                retirado_por: retiradoPor,
-                transportador_por: transportador,
-                enviado_transito_em: agora.toISOString(),
-                origem_transito: bat?.grua_atual || 'Campo / Avulso',
-                recebido_por: null,
-                recebido_em: null,
-                enviado_carga_por: retiradoPor,
-                updated_at: agora.toISOString()
-            }).eq('id', batId);
-            if (errUpd) throw errUpd;
-
-            await client.from('campo_baterias_movimentacoes').insert([{
-                filial_id: getFilialAtual(),
-                tipo: 'ENVIO_TRANSITO',
-                grua: bat?.grua_atual || null,
-                bateria_retirada_id: batId,
-                bateria_retirada_codigo: bat?.codigo || null,
-                enviado_por: retiradoPor,
-                retirado_por: retiradoPor,
-                transportador_por: transportador,
-                responsavel_troca: retiradoPor,
-                data_movimentacao: agora.toISOString(),
-                observacoes: obs || `Enviada ao almoxarifado via App por ${retiradoPor} (Transp: ${transportador}).`
-            }]);
-
-            window.fecharModalBatApp('modalAppBatEnvio');
-            notificarApp(`Bateria ${bat?.codigo || ''} enviada ao almoxarifado!`);
-            await window.carregarDadosBateriasApp(false);
+            if (navigator.onLine && client) {
+                await executarOperacaoNoSupabase(client, operacao);
+                window.fecharModalBatApp('modalAppBatEnvio');
+                notificarApp(`Bateria ${bat?.codigo || ''} enviada ao almoxarifado!`);
+                await window.carregarDadosBateriasApp(false);
+            } else {
+                enfileirarOperacaoOffline(operacao);
+                window.fecharModalBatApp('modalAppBatEnvio');
+                notificarApp(`Salvo OFFLINE! Será sincronizado quando houver internet.`, 'warning');
+            }
         } catch (err) {
-            notificarApp('Erro ao registrar envio: ' + (err.message || err), 'error');
+            enfileirarOperacaoOffline(operacao);
+            window.fecharModalBatApp('modalAppBatEnvio');
+            notificarApp(`Sem sinal estável: salvo na fila offline para sincronizar depois.`, 'warning');
         } finally {
             if (btn) btn.disabled = false;
         }
