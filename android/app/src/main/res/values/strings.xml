@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">Serranalog Manutenção</string>
-    <string name="title_activity_main">Serranalog Manutenção</string>
+    <string name="app_name">Serranalog Florestal</string>
+    <string name="title_activity_main">Serranalog Florestal</string>
     <string name="package_name">com.serranalog.manutencao</string>
     <string name="custom_url_scheme">com.serranalog.manutencao</string>
 </resources>
