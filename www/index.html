@@ -433,6 +433,274 @@
             text-overflow: ellipsis;
         }
 
+
+        /* ==================== BOTÃO HAMBÚRGUER NO TOPO ESQUERDO ==================== */
+        .mobile-btn-hamburger {
+            width: 38px;
+            height: 38px;
+            border-radius: 10px;
+            background: rgba(99, 102, 241, 0.14);
+            border: 1px solid rgba(99, 102, 241, 0.38);
+            color: #e2e8f0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.12rem;
+            cursor: pointer;
+            flex-shrink: 0;
+            transition: transform 0.12s ease, background 0.15s ease;
+        }
+        .mobile-btn-hamburger:active {
+            transform: scale(0.92);
+            background: rgba(99, 102, 241, 0.28);
+        }
+
+        /* ==================== GAVETA LATERAL ESQUERDA (SIDEBAR DRAWER) ==================== */
+        .side-drawer-overlay {
+            position: fixed;
+            inset: 0;
+            z-index: 15000;
+            background: rgba(2, 6, 23, 0.72);
+            backdrop-filter: blur(4px);
+            -webkit-backdrop-filter: blur(4px);
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.24s ease;
+        }
+        .side-drawer-overlay.open {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        .side-drawer-panel {
+            position: fixed;
+            top: 0;
+            left: 0;
+            bottom: 0;
+            z-index: 15001;
+            width: 84vw;
+            max-width: 320px;
+            background: linear-gradient(180deg, #0f172a 0%, #0b1220 100%);
+            border-right: 1px solid rgba(148, 163, 184, 0.18);
+            box-shadow: 12px 0 36px rgba(0, 0, 0, 0.55);
+            display: flex;
+            flex-direction: column;
+            transform: translateX(-104%);
+            transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+            padding-top: env(safe-area-inset-top, 0px);
+            padding-bottom: env(safe-area-inset-bottom, 0px);
+        }
+        .side-drawer-panel.open {
+            transform: translateX(0);
+        }
+
+        .side-drawer-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            padding: 14px 14px 12px 14px;
+            border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+            background: rgba(30, 41, 59, 0.55);
+        }
+        .side-drawer-brand {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            min-width: 0;
+        }
+        .side-drawer-brand img {
+            width: 34px;
+            height: 34px;
+            object-fit: contain;
+            flex-shrink: 0;
+        }
+        .side-drawer-brand-text {
+            display: flex;
+            flex-direction: column;
+            min-width: 0;
+        }
+        .side-drawer-brand-text strong {
+            color: #f8fafc;
+            font-size: 0.96rem;
+            font-weight: 800;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .side-drawer-brand-text span {
+            color: #34d399;
+            font-size: 0.72rem;
+            font-weight: 700;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .side-drawer-close {
+            width: 34px;
+            height: 34px;
+            border-radius: 9px;
+            background: rgba(148, 163, 184, 0.12);
+            border: 1px solid rgba(148, 163, 184, 0.22);
+            color: #cbd5e1;
+            font-size: 1.2rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            flex-shrink: 0;
+        }
+        .side-drawer-close:active {
+            background: rgba(239, 68, 68, 0.22);
+            color: #fca5a5;
+        }
+
+        .side-drawer-search {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin: 12px 12px 6px 12px;
+            padding: 0 11px;
+            height: 40px;
+            background: #1e293b;
+            border: 1px solid #334155;
+            border-radius: 10px;
+        }
+        .side-drawer-search:focus-within {
+            border-color: #6366f1;
+        }
+        .side-drawer-search i {
+            color: #94a3b8;
+            font-size: 0.88rem;
+        }
+        .side-drawer-search input {
+            flex: 1;
+            min-width: 0;
+            background: transparent;
+            border: none;
+            color: #f8fafc;
+            font-size: 0.88rem;
+            outline: none;
+        }
+
+        .side-drawer-body {
+            flex: 1;
+            overflow-y: auto;
+            padding: 8px 10px 14px 10px;
+            -webkit-overflow-scrolling: touch;
+        }
+
+        .drawer-sector-group {
+            margin-bottom: 10px;
+        }
+        .drawer-sector-header {
+            width: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            background: rgba(30, 41, 59, 0.55);
+            border: 1px solid rgba(148, 163, 184, 0.12);
+            border-radius: 10px;
+            padding: 9px 11px;
+            color: #cbd5e1;
+            font-size: 0.8rem;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            cursor: pointer;
+        }
+        .drawer-sector-header-left {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .drawer-sector-header-left i {
+            color: #818cf8;
+            width: 16px;
+            text-align: center;
+        }
+        .drawer-sector-chevron {
+            font-size: 0.72rem;
+            color: #94a3b8;
+            transition: transform 0.2s ease;
+        }
+        .drawer-sector-group.collapsed .drawer-sector-chevron {
+            transform: rotate(-90deg);
+        }
+        .drawer-sector-items {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            padding: 6px 0 2px 6px;
+        }
+        .drawer-sector-group.collapsed .drawer-sector-items {
+            display: none;
+        }
+
+        .drawer-nav-item {
+            width: 100%;
+            display: flex;
+            align-items: center;
+            gap: 11px;
+            padding: 10px 12px;
+            border-radius: 10px;
+            background: transparent;
+            border: 1px solid transparent;
+            color: #cbd5e1;
+            font-size: 0.9rem;
+            font-weight: 700;
+            text-align: left;
+            cursor: pointer;
+            transition: background 0.15s, border-color 0.15s, color 0.15s;
+        }
+        .drawer-nav-item i {
+            width: 20px;
+            text-align: center;
+            font-size: 1rem;
+            color: #94a3b8;
+            flex-shrink: 0;
+        }
+        .drawer-nav-item:active {
+            background: rgba(255, 255, 255, 0.06);
+        }
+        .drawer-nav-item.active {
+            background: rgba(99, 102, 241, 0.2);
+            border-color: rgba(99, 102, 241, 0.55);
+            color: #ffffff;
+        }
+        .drawer-nav-item.active i {
+            color: #818cf8;
+        }
+
+        .side-drawer-footer {
+            padding: 10px 12px;
+            border-top: 1px solid rgba(148, 163, 184, 0.14);
+            background: rgba(15, 23, 42, 0.95);
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+        }
+        .side-drawer-foot-btn {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            padding: 9px 10px;
+            border-radius: 9px;
+            background: #1e293b;
+            border: 1px solid #334155;
+            color: #e2e8f0;
+            font-size: 0.8rem;
+            font-weight: 700;
+            cursor: pointer;
+        }
+        .side-drawer-foot-btn.danger {
+            background: rgba(239, 68, 68, 0.12);
+            border-color: rgba(239, 68, 68, 0.35);
+            color: #fca5a5;
+        }
+
         /* Toast de saída (duplo toque no Voltar) */
         #nativeExitToast {
             display: none;
@@ -499,6 +767,9 @@
         <header class="mobile-app-header">
             <div class="mobile-header-top-row">
                 <div class="mobile-header-brand">
+                    <button type="button" id="btnHamburgerMenuApp" class="mobile-btn-hamburger" onclick="abrirDrawerMenuApp()" title="Abrir Menu de Módulos" aria-label="Abrir Menu">
+                        <i class="fas fa-bars"></i>
+                    </button>
                     <img src="assets/logo.png" alt="Serranalog" class="mobile-header-logo" onerror="this.style.display='none'">
                     <h1 id="appHeaderTitle">Manutenção</h1>
                 </div>
@@ -540,23 +811,38 @@
 
     </div>
 
-    <!-- BOTTOM SHEET: MENU DE TODOS OS MÓDULOS (AGRUPADO POR SETOR) -->
-    <div id="modalMenuApp" class="native-sheet-backdrop" onclick="if(event.target===this) fecharDrawerMenuApp()">
-        <div class="native-sheet-panel">
-            <div class="native-sheet-handle"></div>
-            <div class="native-sheet-head">
-                <h3><i class="fas fa-th-large" style="color:#10b981;"></i> Todos os Módulos</h3>
-                <button type="button" class="native-sheet-close" onclick="fecharDrawerMenuApp()">&times;</button>
+    <!-- MENU LATERAL ESQUERDO (HAMBÚRGUER — ESTILO WEB ADAPTADO PARA APP) -->
+    <div id="appSideDrawerOverlay" class="side-drawer-overlay" onclick="fecharDrawerMenuApp()"></div>
+    <aside id="appSideDrawer" class="side-drawer-panel" aria-label="Menu de Módulos">
+        <div class="side-drawer-header">
+            <div class="side-drawer-brand">
+                <img src="assets/logoverde.png" alt="Serranalog" onerror="this.src='assets/logo.png'">
+                <div class="side-drawer-brand-text">
+                    <strong>Serranalog Florestal</strong>
+                    <span id="drawerFilialAtiva">Carregando...</span>
+                </div>
             </div>
-
-            <div class="menu-drawer-search">
-                <i class="fas fa-search"></i>
-                <input type="text" id="inputBuscaMenuApp" placeholder="Buscar módulo ou setor..." oninput="filtrarDrawerMenuApp()" autocomplete="off">
-            </div>
-
-            <div id="listaSetoresMenuApp" class="menu-drawer-scroll"></div>
+            <button type="button" class="side-drawer-close" onclick="fecharDrawerMenuApp()" aria-label="Fechar Menu">
+                <i class="fas fa-times"></i>
+            </button>
         </div>
-    </div>
+
+        <div class="side-drawer-search">
+            <i class="fas fa-search"></i>
+            <input type="text" id="inputBuscaMenuApp" placeholder="Buscar módulo ou setor..." oninput="filtrarDrawerMenuApp()" autocomplete="off">
+        </div>
+
+        <div id="listaSetoresMenuApp" class="side-drawer-body"></div>
+
+        <div class="side-drawer-footer">
+            <button type="button" class="side-drawer-foot-btn" onclick="fecharDrawerMenuApp(); abrirPainelPerfilApp();">
+                <i class="fas fa-user-circle" style="color:#34d399;"></i> Perfil / App
+            </button>
+            <button type="button" class="side-drawer-foot-btn danger" onclick="fecharDrawerMenuApp(); fazerLogout();">
+                <i class="fas fa-sign-out-alt"></i> Sair
+            </button>
+        </div>
+    </aside>
 
     <!-- BOTTOM SHEET: CENTRAL DE SINCRONIZAÇÃO UNIFICADA -->
     <div id="modalCentralSyncApp" class="native-sheet-backdrop" onclick="if(event.target===this) fecharSheetNativo('modalCentralSyncApp')">

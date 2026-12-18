@@ -231,6 +231,29 @@
             return true;
         }
 
+        // 1.5. Menu Lateral Esquerdo (Hambúrguer)
+        const sideDrawer = document.getElementById('appSideDrawer');
+        if (sideDrawer && sideDrawer.classList.contains('open')) {
+            if (typeof window.fecharDrawerMenuApp === 'function') window.fecharDrawerMenuApp();
+            return true;
+        }
+
+        // 1.6. Modais Fullscreen do módulo Serviços (ordem de prioridade)
+        const modaisServicos = [
+            { id: 'modalRevisaoKit', fn: 'fecharModalRevisaoKit' },
+            { id: 'modalFinalizarOS', fn: 'fecharModalFinalizarOS' },
+            { id: 'modalAssumirOS', fn: 'fecharModalAssumirOS' },
+            { id: 'modalApontamentoOS', fn: 'mecanicoFecharModal' }
+        ];
+        for (const item of modaisServicos) {
+            const el = document.getElementById(item.id);
+            if (el && el.style.display === 'flex') {
+                if (typeof window[item.fn] === 'function') window[item.fn]();
+                else el.style.display = 'none';
+                return true;
+            }
+        }
+
         // 2. Sheets nativos globais
         for (const id of ['modalPerfilApp', 'modalCentralSyncApp']) {
             const el = document.getElementById(id);
