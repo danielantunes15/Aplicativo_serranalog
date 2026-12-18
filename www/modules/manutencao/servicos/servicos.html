@@ -1,28 +1,138 @@
 <style>
-    @import url('modules/manutencao/servicos/servicos.css');
+    @import url('modules/manutencao/servicos/servicos.css?v=20261218-v3');
+
+/* ==================== TRAVAS VISUAIS INCONFUNDÍVEIS (OVERLAY CADEADO) ==================== */
+.box-apontamento {
+    position: relative !important;
+    overflow: hidden;
+}
+
+.etapa-lock-overlay {
+    display: none;
+    position: absolute;
+    inset: 0;
+    z-index: 25;
+    background: rgba(15, 23, 42, 0.86);
+    backdrop-filter: blur(3px);
+    -webkit-backdrop-filter: blur(3px);
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 22px 18px;
+    gap: 10px;
+    border-radius: 12px;
+}
+
+.box-apontamento.etapa-bloqueada > .etapa-lock-overlay {
+    display: flex !important;
+}
+
+.box-apontamento.etapa-bloqueada > .etapa-conteudo {
+    opacity: 0.22 !important;
+    pointer-events: none !important;
+    user-select: none !important;
+    filter: grayscale(0.75) blur(1px);
+}
+
+.lock-circle-icon {
+    width: 58px;
+    height: 58px;
+    border-radius: 999px;
+    background: rgba(245, 158, 11, 0.18);
+    border: 2px solid #f59e0b;
+    color: #fbbf24;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.65rem;
+    box-shadow: 0 0 24px rgba(245, 158, 11, 0.28);
+}
+
+.lock-overlay-title {
+    font-size: 1.02rem;
+    font-weight: 900;
+    color: #fde68a;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    margin: 0;
+}
+
+.lock-overlay-desc {
+    font-size: 0.88rem;
+    color: #e2e8f0;
+    max-width: 310px;
+    line-height: 1.4;
+    margin: 0;
+}
+
+.btn-ir-passo-pendente {
+    margin-top: 4px;
+    background: #f59e0b;
+    color: #0f172a;
+    border: none;
+    border-radius: 9px;
+    padding: 9px 16px;
+    font-size: 0.84rem;
+    font-weight: 900;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    text-transform: uppercase;
+    box-shadow: 0 4px 12px rgba(245, 158, 11, 0.3);
+}
+.btn-ir-passo-pendente:active {
+    transform: scale(0.96);
+}
+
+.box-apontamento.etapa-bloqueada {
+    min-height: 230px;
+    border-color: rgba(245, 158, 11, 0.5) !important;
+    border-style: dashed !important;
+}
+
 </style>
 
 <div class="serv-wrapper">
 
-    <!-- Barra de Ferramentas Compacta -->
+    <!-- Barra de Ferramentas Compacta Mobile-First -->
     <div class="serv-toolbar">
-        <div class="serv-toolbar-left">
-            <div class="serv-search-box">
-                <i class="fas fa-search"></i>
-                <input type="text" id="servSearchInput" placeholder="Buscar placa, nº O.S., motorista..." oninput="mecanicoRenderizarTabelas()" autocomplete="off">
+        <div class="serv-toolbar-row">
+            <div class="serv-toolbar-left">
+                <div class="serv-search-box">
+                    <i class="fas fa-search"></i>
+                    <input type="text" id="servSearchInput" placeholder="Buscar placa, nº O.S., motorista..." oninput="mecanicoRenderizarTabelas()" autocomplete="off">
+                </div>
+            </div>
+            <div class="serv-toolbar-right">
+                <label id="lblApenasMinhasOS" class="serv-toggle-pill" style="display: none;" title="Mostrar apenas ordens sob minha responsabilidade">
+                    <input type="checkbox" id="chkApenasMinhasOS" onchange="mecanicoToggleMinhasOS(this.checked)">
+                    <span>Minhas O.S.</span>
+                </label>
+                <label id="lblAutoRefreshServ" class="serv-toggle-pill" title="Atualiza automaticamente a cada 30 segundos">
+                    <input type="checkbox" id="chkAutoRefreshServ" onchange="mecanicoToggleAutoRefresh(this.checked)">
+                    <span>Auto (30s)</span>
+                </label>
+                <button type="button" class="btn-toolbar-sync" onclick="renderizarTelaServicos(true)">
+                    <i class="fas fa-sync-alt"></i> Atualizar
+                </button>
             </div>
         </div>
-        <div class="serv-toolbar-right">
-            <label id="lblApenasMinhasOS" class="serv-toggle-pill" style="display: none;" title="Mostrar apenas ordens sob minha responsabilidade">
-                <input type="checkbox" id="chkApenasMinhasOS" onchange="mecanicoToggleMinhasOS(this.checked)">
-                <span>Minhas O.S.</span>
-            </label>
-            <label id="lblAutoRefreshServ" class="serv-toggle-pill" title="Atualiza automaticamente a cada 30 segundos">
-                <input type="checkbox" id="chkAutoRefreshServ" onchange="mecanicoToggleAutoRefresh(this.checked)">
-                <span>Auto (30s)</span>
-            </label>
-            <button type="button" class="btn-toolbar-sync" onclick="renderizarTelaServicos(true)">
-                <i class="fas fa-sync-alt"></i> Atualizar
+
+        <!-- Filtros rápidos visíveis na aba Em Execução -->
+        <div id="servQuickFiltersBar" class="serv-quick-filters" style="display: none;">
+            <button type="button" class="serv-chip-filter active" data-qf="todos" onclick="mecanicoSetFiltroRapido('todos', this)">
+                <i class="fas fa-layer-group"></i> Todas
+            </button>
+            <button type="button" class="serv-chip-filter chip-danger" data-qf="atrasadas" onclick="mecanicoSetFiltroRapido('atrasadas', this)">
+                <i class="fas fa-exclamation-triangle"></i> Atrasadas
+            </button>
+            <button type="button" class="serv-chip-filter chip-warning" data-qf="peca_pendente" onclick="mecanicoSetFiltroRapido('peca_pendente', this)">
+                <i class="fas fa-clock"></i> Peça Pend.
+            </button>
+            <button type="button" class="serv-chip-filter chip-success" data-qf="peca_pronta" onclick="mecanicoSetFiltroRapido('peca_pronta', this)">
+                <i class="fas fa-check-circle"></i> Peça Pronta
             </button>
         </div>
     </div>
@@ -81,25 +191,77 @@
     </div>
 </div>
 
-<!-- MODAL APONTAMENTO DE OFICINA -->
+<!-- MODAL APONTAMENTO DE OFICINA (FLUXO GUIADO 1 -> 2 -> 3) -->
 <div id="modalApontamentoOS" class="modal-overlay-fullscreen" style="display: none;">
     <div class="custom-modal-responsive">
+
+        <!-- Header Fixo -->
         <div class="modal-header-responsive">
-            <h3><i class="fas fa-tools"></i> Preencher Oficina</h3>
-            <button class="close-btn-responsive" onclick="mecanicoFecharModal()"><i class="fas fa-times"></i></button>
+            <div class="modal-header-title-wrap">
+                <h3><i class="fas fa-tools" style="color:#818cf8;"></i> Preencher Oficina</h3>
+                <span id="apontNumeroOSBadge" class="card-badge" style="background: rgba(99, 102, 241, 0.25); color:#c7d2fe;">O.S. #-</span>
+                <span id="apontTempoSLABadge" class="sla-pill"><i class="fas fa-stopwatch"></i> -</span>
+            </div>
+            <button type="button" class="close-btn-responsive" onclick="mecanicoFecharModal()" title="Fechar"><i class="fas fa-times"></i></button>
+        </div>
+
+        <!-- Barra de Progresso / Travas (1 -> 2 -> 3) -->
+        <div class="oficina-stepper">
+            <div id="stepperEtapa1" class="stepper-item step-active" onclick="mecanicoFocarEtapa(1)">
+                <div class="stepper-num" id="stepperNum1">1</div>
+                <div class="stepper-text">
+                    <span class="stepper-title">Previsão</span>
+                    <span class="stepper-sub" id="stepperSub1">Obrigatório</span>
+                </div>
+            </div>
+            <div id="stepperEtapa2" class="stepper-item step-locked" onclick="mecanicoFocarEtapa(2)">
+                <div class="stepper-num" id="stepperNum2"><i class="fas fa-lock"></i></div>
+                <div class="stepper-text">
+                    <span class="stepper-title">Mão de Obra</span>
+                    <span class="stepper-sub" id="stepperSub2">Bloqueado</span>
+                </div>
+            </div>
+            <div id="stepperEtapa3" class="stepper-item step-locked" onclick="mecanicoFocarEtapa(3)">
+                <div class="stepper-num" id="stepperNum3"><i class="fas fa-lock"></i></div>
+                <div class="stepper-text">
+                    <span class="stepper-title">Peças / Kits</span>
+                    <span class="stepper-sub" id="stepperSub3">Bloqueado</span>
+                </div>
+            </div>
         </div>
 
         <div class="modal-body-scroll">
-            <div style="display: flex; flex-wrap: wrap; gap: 10px; background: rgba(99, 102, 241, 0.1); border: 1px solid #6366f1; padding: 12px; border-radius: 10px;">
-                <div style="flex: 1; min-width: 120px;">
-                    <span class="label-oficina" style="color:#818cf8;">Frota/Conjunto</span>
-                    <strong id="apontPlaca" style="font-size:1.3rem; color:#fff;">-</strong>
+
+            <!-- CONTEXTO + PASSO 1 (PREVISÃO OBRIGATÓRIA) -->
+            <div id="cardEtapa1Previsao" class="oficina-top-card etapa-pendente">
+                <div class="oficina-os-context">
+                    <div>
+                        <span class="label-oficina" style="color:#818cf8; margin-bottom:2px;">Frota / Conjunto</span>
+                        <strong id="apontPlaca" style="font-size:1.35rem; color:#fff;">-</strong>
+                    </div>
+                    <div id="apontProblemaBanner" class="oficina-problema-banner">
+                        <strong style="color:#93c5fd;">Relato:</strong> <span id="apontProblemaTexto">-</span>
+                    </div>
+                    <div class="oficina-mecanico-global-wrap">
+                        <label class="label-oficina" style="margin:0; color:#cbd5e1; white-space:nowrap;">
+                            <i class="fas fa-user-cog" style="color:#818cf8;"></i> Profissional:
+                        </label>
+                        <select id="aponMecanicoGlobal" class="input-otimizado" onchange="mecanicoSincronizarProfissionalGlobal(this.value)"></select>
+                    </div>
                 </div>
-                <div style="flex: 2; min-width: 240px;">
-                    <span class="label-oficina" style="color:#818cf8;">Previsão de Término</span>
+
+                <div style="background: rgba(15, 23, 42, 0.58); border: 1px solid #334155; border-radius: 10px; padding: 11px 12px;">
+                    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:7px;">
+                        <span class="label-oficina" style="color:#fbbf24; margin:0; font-size:0.86rem;">
+                            <i class="fas fa-clock"></i> 1º Passo — Previsão de Término (Data e Hora)
+                        </span>
+                        <span id="badgeStatusPrevisao" class="etapa-pill-status" style="background:rgba(245,158,11,0.22); color:#fde68a;">Obrigatório</span>
+                    </div>
                     <div style="display: flex; gap: 8px; flex-wrap: wrap;">
-                        <input type="datetime-local" id="aponPrevisaoGlobal" class="input-otimizado" style="margin-bottom:0; padding: 9px; flex: 1; min-width: 170px;">
-                        <button type="button" class="btn-acao-grande" style="background:#4f46e5; color:#fff; min-height:42px; padding: 0 14px; width: auto;" onclick="mecanicoSalvarPrevisaoOS()"><i class="fas fa-save"></i> Salvar</button>
+                        <input type="datetime-local" id="aponPrevisaoGlobal" class="input-otimizado" style="margin-bottom:0; padding: 9px 10px; flex: 1; min-width: 170px;" oninput="mecanicoMarcarPrevisaoAlterada()">
+                        <button type="button" id="btnSalvarPrevisaoOS" class="btn-acao-grande" style="background:#4f46e5; color:#fff; min-height:42px; padding: 0 15px; width: auto;" onclick="mecanicoSalvarPrevisaoOS()">
+                            <i class="fas fa-save"></i> Salvar
+                        </button>
                     </div>
                     <div class="previsao-atalhos">
                         <button type="button" class="btn-atalho-prev" onclick="mecanicoAplicarAtalhoPrevisao(1)">+1h</button>
@@ -111,103 +273,155 @@
             </div>
 
             <div class="apontamento-grid">
-                <!-- COLUNA 1: MÃO DE OBRA -->
-                <div class="box-apontamento">
-                    <h4 style="color:#6366f1; margin-top:0; border-bottom:1px solid #334155; padding-bottom:8px; font-size: 1.05rem;"><i class="fas fa-tools"></i> Mão de Obra</h4>
 
-                    <div style="margin-top: 10px; border-bottom: 1px dashed #334155; padding-bottom: 10px; margin-bottom: 10px;">
-                        <label class="label-oficina" style="color: #60a5fa;"><i class="fas fa-user-wrench"></i> Mecânico Executante</label>
-                        <select id="aponMecanicoServico" class="input-otimizado" style="margin-bottom: 0;"></select>
+                <!-- COLUNA 1: PASSO 2 — MÃO DE OBRA -->
+                <div id="boxMaoDeObra" class="box-apontamento etapa-bloqueada">
+                    <div class="box-header-etapa">
+                        <h4 style="color:#818cf8;"><i class="fas fa-tools"></i> 2º Passo — Mão de Obra</h4>
+                        <span id="badgeStatusEtapa2" class="etapa-pill-status" style="background:rgba(148,163,184,0.18); color:#cbd5e1;">Bloqueado</span>
                     </div>
 
-                    <div style="margin-top: 10px;">
-                        <label class="label-oficina">Compartimento</label>
-                        <div id="aponCheckboxesServico" style="display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px;">
-                            <span style="color:#94a3b8;">Buscando frota...</span>
+                    <div id="lockOverlayEtapa2" class="etapa-lock-overlay">
+                        <div class="lock-circle-icon"><i class="fas fa-lock"></i></div>
+                        <p class="lock-overlay-title">2º Passo Bloqueado</p>
+                        <p class="lock-overlay-desc">Primeiro informe e salve a <strong>Data e Hora da Previsão de Término</strong> (1º Passo) para liberar a Mão de Obra.</p>
+                        <button type="button" class="btn-ir-passo-pendente" onclick="mecanicoFocarEtapa(1)">
+                            <i class="fas fa-clock"></i> Preencher Data e Hora
+                        </button>
+                    </div>
+
+                    <div class="etapa-conteudo">
+                        <div style="margin-bottom: 10px;">
+                            <label class="label-oficina" style="color: #60a5fa;"><i class="fas fa-user-wrench"></i> Mecânico Executante</label>
+                            <select id="aponMecanicoServico" class="input-otimizado" style="margin-bottom: 0;"></select>
                         </div>
-                    </div>
 
-                    <div>
-                        <label class="label-oficina">Serviço Realizado</label>
-                        <div class="quick-tags">
-                            <button type="button" class="quick-tag" onclick="mecanicoAddTextoServico('Troca de Óleo')"><i class="fas fa-bolt"></i> Troca de Óleo</button>
-                            <button type="button" class="quick-tag" onclick="mecanicoAddTextoServico('Troca de Lona')"><i class="fas fa-bolt"></i> Lona de Freio</button>
-                            <button type="button" class="quick-tag" onclick="mecanicoAddTextoServico('Revisão Elétrica')"><i class="fas fa-bolt"></i> Elétrica</button>
-                            <button type="button" class="quick-tag" onclick="mecanicoAddTextoServico('Solda')"><i class="fas fa-bolt"></i> Solda</button>
-                            <button type="button" class="quick-tag" onclick="mecanicoAddTextoServico('Troca de Pneu')"><i class="fas fa-bolt"></i> Troca Pneu</button>
+                        <div>
+                            <label class="label-oficina">Onde está sendo feito? (Toque para marcar)</label>
+                            <div id="aponCheckboxesServico" class="comp-chips-wrap">
+                                <span style="color:#94a3b8;">Buscando frota...</span>
+                            </div>
                         </div>
-                        <input type="text" id="aponDescServico" class="input-otimizado" placeholder="Descreva o serviço manual..." autocomplete="off">
+
+                        <div>
+                            <label class="label-oficina">Qual serviço está sendo feito?</label>
+                            <div class="quick-tags">
+                                <button type="button" class="quick-tag" onclick="mecanicoAddTextoServico('Troca de Óleo')"><i class="fas fa-bolt"></i> Troca de Óleo</button>
+                                <button type="button" class="quick-tag" onclick="mecanicoAddTextoServico('Troca de Lona de Freio')"><i class="fas fa-bolt"></i> Lona de Freio</button>
+                                <button type="button" class="quick-tag" onclick="mecanicoAddTextoServico('Revisão Elétrica')"><i class="fas fa-bolt"></i> Elétrica</button>
+                                <button type="button" class="quick-tag" onclick="mecanicoAddTextoServico('Serviço de Solda')"><i class="fas fa-bolt"></i> Solda</button>
+                                <button type="button" class="quick-tag" onclick="mecanicoAddTextoServico('Troca de Pneu')"><i class="fas fa-bolt"></i> Troca Pneu</button>
+                                <button type="button" class="quick-tag" onclick="mecanicoAddTextoServico('Preventiva')"><i class="fas fa-bolt"></i> Preventiva</button>
+                            </div>
+                            <input type="text" id="aponDescServico" class="input-otimizado" placeholder="Ex: Troca de lona, revisão de freio..." autocomplete="off" onkeydown="if(event.key==='Enter'){event.preventDefault(); mecanicoAddServico();}">
+                        </div>
+
+                        <button type="button" id="btnLancarServico" class="btn-acao-grande" style="background: #3b82f6; color: white;" onclick="mecanicoAddServico()">
+                            <i class="fas fa-plus-circle"></i> Lançar Serviço
+                        </button>
+
+                        <div class="lista-lancamentos" style="margin-top:12px;" id="tabelaServicosLancados"></div>
                     </div>
-
-                    <button type="button" class="btn-acao-grande" style="background: #3b82f6; color: white;" onclick="mecanicoAddServico()"><i class="fas fa-plus"></i> Lançar Serviço</button>
-
-                    <div class="lista-lancamentos" style="margin-top:12px;" id="tabelaServicosLancados"></div>
                 </div>
 
-                <!-- COLUNA 2: PEÇAS E KITS -->
-                <div class="box-apontamento">
-                    <h4 style="color:#10b981; margin-top:0; border-bottom:1px solid #334155; padding-bottom:8px; font-size: 1.05rem;"><i class="fas fa-cubes"></i> Requisitar Peças e Kits</h4>
+                <!-- COLUNA 2: PASSO 3 — PEÇAS E KITS -->
+                <div id="boxPecasKits" class="box-apontamento etapa-bloqueada">
+                    <div class="box-header-etapa">
+                        <h4 style="color:#34d399;"><i class="fas fa-cubes"></i> 3º Passo — Peças e Kits</h4>
+                        <span id="badgeStatusEtapa3" class="etapa-pill-status" style="background:rgba(148,163,184,0.18); color:#cbd5e1;">Bloqueado</span>
+                    </div>
 
-                    <div style="display: flex; gap: 8px; margin-top: 10px; border-bottom: 1px dashed #334155; padding-bottom: 10px; margin-bottom: 10px; flex-wrap: wrap;">
-                        <div style="flex: 1; min-width: 130px;">
+                    <div id="lockOverlayEtapa3" class="etapa-lock-overlay">
+                        <div class="lock-circle-icon"><i class="fas fa-lock"></i></div>
+                        <p class="lock-overlay-title">3º Passo Bloqueado</p>
+                        <p id="lockMsgEtapa3" class="lock-overlay-desc">Primeiro informe a <strong>Previsão de Término</strong> (1º Passo) e lance o <strong>Serviço na Mão de Obra</strong> (2º Passo) para liberar o pedido de Peças e Kits.</p>
+                        <button type="button" id="btnIrPassoPendente3" class="btn-ir-passo-pendente" onclick="mecanicoIrPassoPendente()">
+                            <i class="fas fa-arrow-up"></i> Ir para etapa pendente
+                        </button>
+                    </div>
+
+                    <div class="etapa-conteudo">
+                        <div style="margin-bottom: 10px;">
                             <label class="label-oficina" style="color: #34d399;"><i class="fas fa-user-tag"></i> Solicitante</label>
                             <select id="aponMecanicoPeca" class="input-otimizado" style="margin-bottom: 0;"></select>
                         </div>
-                        <div style="flex: 1; min-width: 130px;">
-                            <label class="label-oficina">Aplicação (Local)</label>
-                            <select id="aponCompartimentoPeca" class="input-otimizado" style="margin-bottom: 0;"></select>
+
+                        <div style="margin-bottom: 6px;">
+                            <label class="label-oficina">Aplicação / Local (Toque para selecionar)</label>
+                            <div id="aponChipsCompartimentoPeca" class="comp-chips-wrap"></div>
+                            <input type="hidden" id="aponCompartimentoPeca" value="GERAL">
                         </div>
-                    </div>
 
-                    <div style="margin-top: 10px; border-bottom: 1px dashed #334155; padding-bottom: 10px; margin-bottom: 10px;">
-                        <label class="label-oficina" style="color: #8b5cf6;"><i class="fas fa-layer-group"></i> Lançar KIT Completo</label>
-                        <div style="display: flex; gap: 8px;">
-                            <select id="aponKitSelecionado" class="input-otimizado" style="margin-bottom: 0; flex: 1;">
-                                <option value="">Selecione um KIT...</option>
-                            </select>
-                            <button type="button" class="btn-acao-grande" style="background: #8b5cf6; color: white; width: auto; min-height: 44px; padding: 0 14px;" onclick="mecanicoAddKit()"><i class="fas fa-bolt"></i> KIT</button>
-                        </div>
-                    </div>
-
-                    <div style="margin-top: 10px;">
-                        <label class="label-oficina">Peça Avulsa (Categoria Opcional)</label>
-                        <select id="filtroCategoriaPeca" class="input-otimizado" onchange="mecanicoFiltrarPecasDebounced(true)">
-                            <option value="">Buscar em Todas</option>
-                        </select>
-                    </div>
-
-                    <div style="position: relative;">
-                        <label class="label-oficina">Selecionar ou Pesquisar Peça</label>
-                        <div class="input-com-icone">
-                            <i class="fas fa-search icone-busca"></i>
-                            <input type="text" id="pesquisaPeca" class="input-otimizado" placeholder="Digite ou clique na seta..." onkeyup="mecanicoFiltrarPecasDebounced()" onclick="mecanicoFiltrarPecasDebounced(true)" autocomplete="off">
-                            <div style="position: absolute; right: 8px; top: 8px; display: flex; gap: 4px;">
-                                <button type="button" id="btnLimparPesquisa" class="btn-icone-input" style="color: #ef4444; display:none;" onclick="mecanicoLimparPesquisaPeca()"><i class="fas fa-times"></i></button>
-                                <button type="button" id="btnMostrarLista" class="btn-icone-input" style="color: #3b82f6;" onclick="mecanicoToggleLista()"><i class="fas fa-chevron-down"></i></button>
+                        <div style="margin-top: 8px; border-top: 1px dashed #334155; border-bottom: 1px dashed #334155; padding: 10px 0; margin-bottom: 10px;">
+                            <label class="label-oficina" style="color: #a78bfa;"><i class="fas fa-layer-group"></i> Lançar KIT Completo</label>
+                            <div style="display: flex; gap: 8px;">
+                                <select id="aponKitSelecionado" class="input-otimizado" style="margin-bottom: 0; flex: 1;">
+                                    <option value="">Selecione um KIT...</option>
+                                </select>
+                                <button type="button" class="btn-acao-grande" style="background: #8b5cf6; color: white; width: auto; min-height: 44px; padding: 0 14px;" onclick="mecanicoAddKit()">
+                                    <i class="fas fa-bolt"></i> KIT
+                                </button>
                             </div>
                         </div>
 
-                        <div id="listaPecasCustom" class="pecas-autocomplete-container"></div>
-                        <input type="hidden" id="aponPecaId" value="">
-                    </div>
-
-                    <div style="display: flex; gap: 10px; margin-bottom: 12px; align-items: flex-end; flex-wrap: wrap;">
                         <div>
-                            <label class="label-oficina">Quantidade</label>
-                            <div class="qty-stepper">
-                                <button type="button" onclick="mecanicoAlterarQtdAvulsa(-1)">−</button>
-                                <input type="number" step="0.01" id="aponQtdPeca" value="1" min="0.01">
-                                <button type="button" onclick="mecanicoAlterarQtdAvulsa(1)">+</button>
-                            </div>
+                            <label class="label-oficina">Peça Avulsa (Categoria Opcional)</label>
+                            <select id="filtroCategoriaPeca" class="input-otimizado" onchange="mecanicoFiltrarPecasDebounced(true)">
+                                <option value="">Buscar em Todas</option>
+                            </select>
                         </div>
-                        <button type="button" class="btn-acao-grande" style="background: #10b981; color: white; flex: 1; min-width: 140px;" onclick="mecanicoAddPeca()"><i class="fas fa-plus"></i> Add Peça</button>
-                    </div>
 
-                    <div class="lista-lancamentos" style="margin-top:12px;" id="tabelaPecasLancadas"></div>
+                        <div style="position: relative;">
+                            <label class="label-oficina">Pesquisar Peça (Use <strong>+1</strong> para pedir rápido)</label>
+                            <div class="input-com-icone">
+                                <i class="fas fa-search icone-busca"></i>
+                                <input type="text" id="pesquisaPeca" class="input-otimizado" placeholder="Digite nome ou código..." onkeyup="mecanicoFiltrarPecasDebounced()" onclick="mecanicoFiltrarPecasDebounced(true)" autocomplete="off">
+                                <div style="position: absolute; right: 8px; top: 7px; display: flex; gap: 4px;">
+                                    <button type="button" id="btnLimparPesquisa" class="btn-icone-input" style="color: #ef4444; display:none;" onclick="mecanicoLimparPesquisaPeca()"><i class="fas fa-times"></i></button>
+                                    <button type="button" id="btnMostrarLista" class="btn-icone-input" style="color: #3b82f6;" onclick="mecanicoToggleLista()"><i class="fas fa-chevron-down"></i></button>
+                                </div>
+                            </div>
+
+                            <div id="listaPecasCustom" class="pecas-autocomplete-container"></div>
+                            <input type="hidden" id="aponPecaId" value="">
+                        </div>
+
+                        <div style="display: flex; gap: 10px; margin-bottom: 12px; align-items: flex-end; flex-wrap: wrap;">
+                            <div>
+                                <label class="label-oficina">Quantidade</label>
+                                <div class="qty-stepper">
+                                    <button type="button" onclick="mecanicoAlterarQtdAvulsa(-1)">−</button>
+                                    <input type="number" step="0.01" id="aponQtdPeca" value="1" min="0.01">
+                                    <button type="button" onclick="mecanicoAlterarQtdAvulsa(1)">+</button>
+                                </div>
+                            </div>
+                            <button type="button" id="btnAddPecaAvulsa" class="btn-acao-grande" style="background: #10b981; color: white; flex: 1; min-width: 140px;" onclick="mecanicoAddPeca()">
+                                <i class="fas fa-plus"></i> Add Peça
+                            </button>
+                        </div>
+
+                        <div class="lista-lancamentos" id="tabelaPecasLancadas"></div>
+                    </div>
                 </div>
             </div>
 
             <input type="hidden" id="nomeMecanicoLabel" value="">
+        </div>
+
+        <!-- Rodapé Fixo com Resumo e Atalho para Finalizar -->
+        <div class="modal-footer-oficina">
+            <div class="footer-resumo-pills">
+                <span class="footer-pill"><i class="fas fa-tools" style="color:#818cf8;"></i> <span id="footerCountServicos">0</span> serv.</span>
+                <span class="footer-pill"><i class="fas fa-cubes" style="color:#34d399;"></i> <span id="footerCountPecas">0</span> peça(s)</span>
+            </div>
+            <div class="footer-actions-wrap">
+                <button type="button" class="btn-card-secondary" style="background:#334155; color:#f8fafc;" onclick="mecanicoFecharModal()">
+                    Fechar
+                </button>
+                <button type="button" class="btn-card-secondary" style="background:#10b981; color:#fff;" onclick="mecanicoFinalizarPeloModal()">
+                    <i class="fas fa-flag-checkered"></i> Finalizar
+                </button>
+            </div>
         </div>
     </div>
 </div>
@@ -216,8 +430,8 @@
 <div id="modalRevisaoKit" class="modal-overlay-fullscreen" style="display: none; z-index: 10000;">
     <div class="custom-modal-responsive modal-pequeno">
         <div class="modal-header-responsive">
-            <h3 style="color: #8b5cf6;"><i class="fas fa-layer-group"></i> Confirmar Itens do KIT</h3>
-            <button class="close-btn-responsive" onclick="fecharModalRevisaoKit()"><i class="fas fa-times"></i></button>
+            <h3 style="color: #a78bfa;"><i class="fas fa-layer-group"></i> Confirmar Itens do KIT</h3>
+            <button type="button" class="close-btn-responsive" onclick="fecharModalRevisaoKit()"><i class="fas fa-times"></i></button>
         </div>
         <div class="modal-body-scroll">
             <div class="box-apontamento" style="background: rgba(139, 92, 246, 0.1); border-color: #8b5cf6;">
@@ -227,7 +441,7 @@
 
             <div class="lista-lancamentos" id="listaItensKitRevisao" style="flex: 1; max-height: 45vh; overflow-y: auto;"></div>
 
-            <button type="button" class="btn-acao-grande" style="background: #8b5cf6; color: white; margin-top: 8px; flex-shrink: 0;" onclick="mecanicoConfirmarKitRevisao()">
+            <button type="button" id="btnConfirmarKitRevisao" class="btn-acao-grande" style="background: #8b5cf6; color: white; margin-top: 8px; flex-shrink: 0;" onclick="mecanicoConfirmarKitRevisao()">
                 <i class="fas fa-check-double"></i> CONFIRMAR E LANÇAR
             </button>
         </div>
@@ -238,8 +452,8 @@
 <div id="modalAssumirOS" class="modal-overlay-fullscreen" style="display: none;">
     <div class="custom-modal-responsive modal-pequeno">
         <div class="modal-header-responsive">
-            <h3 style="color: #3b82f6;"><i class="fas fa-hand-holding-medical"></i> Assumir Serviço</h3>
-            <button class="close-btn-responsive" onclick="fecharModalAssumirOS()"><i class="fas fa-times"></i></button>
+            <h3 style="color: #60a5fa;"><i class="fas fa-hand-holding-medical"></i> Assumir Serviço</h3>
+            <button type="button" class="close-btn-responsive" onclick="fecharModalAssumirOS()"><i class="fas fa-times"></i></button>
         </div>
         <div class="modal-body-scroll">
             <form onsubmit="confirmarAssumirOS(event)" style="display: flex; flex-direction: column; height: 100%;">
@@ -266,8 +480,8 @@
 <div id="modalFinalizarOS" class="modal-overlay-fullscreen" style="display: none;">
     <div class="custom-modal-responsive modal-pequeno">
         <div class="modal-header-responsive">
-            <h3 style="color: #10b981;"><i class="fas fa-flag-checkered"></i> Liberar Veículo</h3>
-            <button class="close-btn-responsive" onclick="fecharModalFinalizarOS()"><i class="fas fa-times"></i></button>
+            <h3 style="color: #34d399;"><i class="fas fa-flag-checkered"></i> Liberar Veículo</h3>
+            <button type="button" class="close-btn-responsive" onclick="fecharModalFinalizarOS()"><i class="fas fa-times"></i></button>
         </div>
         <div class="modal-body-scroll">
             <form onsubmit="mecanicoConfirmarFinalizacao(event)" style="display: flex; flex-direction: column; height: 100%;">
