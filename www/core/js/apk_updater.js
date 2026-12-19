@@ -101,6 +101,24 @@
     }
   }
 
+  async function baixarBundleComFallback(updater, versaoRemota) {
+    const zipLimpo = `${PAGES_BASE_URL}/dist.zip`;
+    const zipComQuery = `${zipLimpo}?v=${encodeURIComponent(versaoRemota)}&t=${Date.now()}`;
+
+    try {
+      return await updater.download({
+        url: zipLimpo,
+        version: versaoRemota
+      });
+    } catch (errLimpo) {
+      console.warn('[OTA Updater] Download sem query falhou, tentando com query:', errLimpo);
+      return await updater.download({
+        url: zipComQuery,
+        version: versaoRemota
+      });
+    }
+  }
+
   // ==================== VERIFICAÇÃO E DOWNLOAD DIRETO DO PAGES ====================
   async function verificarEAtualizarAutomaticamente(silencioso = true) {
     if (atualizandoAgora || !navigator.onLine) return;
@@ -113,7 +131,6 @@
     try {
       const versaoLocal = await obterVersaoLocal();
 
-      // Consulta o version.json publicado no GitHub Pages (sem cache)
       const resp = await fetch(`${PAGES_BASE_URL}/version.json?t=${Date.now()}`, {
         cache: 'no-store'
       });
@@ -148,15 +165,10 @@
         return;
       }
 
-      const zipUrl = `${PAGES_BASE_URL}/dist.zip?v=${encodeURIComponent(versaoRemota)}&t=${Date.now()}`;
-
       atualizandoAgora = true;
       mostrarProgresso(`Atualizando para v${versaoRemota}`, 'Baixando pacote direto do servidor...', 8);
 
-      const bundle = await updater.download({
-        url: zipUrl,
-        version: versaoRemota
-      });
+      const bundle = await baixarBundleComFallback(updater, versaoRemota);
 
       mostrarProgresso(`Atualizando para v${versaoRemota}`, 'Aplicando melhorias e reiniciando...', 100);
       await new Promise(resolve => setTimeout(resolve, 600));
@@ -164,14 +176,23 @@
     } catch (err) {
       esconderProgresso();
       console.error('[OTA Updater] Erro:', err);
+      const zipUrl = `${PAGES_BASE_URL}/dist.zip`;
       if (window.Swal) {
         window.Swal.fire({
           icon: 'error',
           title: 'Falha na atualização',
-          text: String(err && err.message ? err.message : err),
-          confirmButtonColor: '#ef4444',
+          html: `<p style="margin:0 0 8px 0;">${String(err && err.message ? err.message : err)}</p><p style="margin:0;font-size:0.82rem;color:#94a3b8;">Se o download interno continuar falhando, baixe o APK mais recente no GitHub Actions ou teste o pacote no navegador.</p>`,
+          showCancelButton: true,
+          confirmButtonText: 'Abrir dist.zip no navegador',
+          cancelButtonText: 'OK',
+          confirmButtonColor: '#10b981',
+          cancelButtonColor: '#ef4444',
           background: '#0f172a',
           color: '#f8fafc'
+        }).then((res) => {
+          if (res.isConfirmed) {
+            window.open(zipUrl, '_blank');
+          }
         });
       }
     } finally {
