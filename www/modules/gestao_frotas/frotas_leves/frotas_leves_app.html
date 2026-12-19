@@ -1,0 +1,107 @@
+<!-- TELA PRINCIPAL DO MOTORISTA (APP) -->
+<div id="flAppTelaHome" class="p-3 pb-20 space-y-4 text-slate-100 max-w-2xl mx-auto">
+    <!-- Cabeçalho Mobile -->
+    <div class="bg-slate-800/90 border border-slate-700 rounded-2xl p-4 space-y-3">
+        <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
+                    <i class="fas fa-car-side text-lg"></i>
+                </div>
+                <div>
+                    <h2 class="text-base font-extrabold text-white leading-tight">Frota Leve — Checklist</h2>
+                    <span id="flAppStatusRede" class="text-[11px] font-semibold text-emerald-400"></span>
+                </div>
+            </div>
+            <button type="button" onclick="initFrotaLevesApp()" class="w-9 h-9 rounded-xl bg-slate-700 text-slate-200 flex items-center justify-center cursor-pointer" title="Atualizar">
+                <i class="fas fa-sync-alt text-sm"></i>
+            </button>
+        </div>
+
+        <!-- Aviso de Pendências Offline -->
+        <button type="button" id="flAppBtnSyncOffline" onclick="sincronizarTudoOfflineFLApp(false)" class="hidden w-full py-2.5 px-3 rounded-xl bg-amber-500/20 border border-amber-500/40 text-amber-300 text-xs font-bold flex items-center justify-center gap-2 cursor-pointer">
+            <i class="fas fa-cloud-upload-alt"></i>
+            <span>Enviar <strong id="flAppOfflineCount">0</strong> registro(s) salvo(s) offline</span>
+        </button>
+
+        <!-- Botão Principal: Novo Checklist -->
+        <button type="button" onclick="abrirFormChecklistFLApp()" class="w-full py-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-sm flex items-center justify-center gap-2 shadow-lg cursor-pointer">
+            <i class="fas fa-clipboard-check text-base"></i> Novo Checklist (Iniciar Uso)
+        </button>
+    </div>
+
+    <!-- Seção: Veículos em Uso (Para Finalizar) -->
+    <div class="space-y-2.5">
+        <div class="flex items-center justify-between px-1">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400">
+                <i class="fas fa-route text-sky-400 mr-1"></i> Em Utilização (Finalizar ao Parar)
+            </h3>
+            <span id="flAppCountEmUso" class="text-xs font-bold text-sky-400">0</span>
+        </div>
+
+        <div id="flAppListaEmUso" class="space-y-3"></div>
+    </div>
+</div>
+
+<!-- SUBTELA: FORMULÁRIO DE CHECKLIST (41 ITENS + INÍCIO DE USO) -->
+<div id="flAppTelaForm" class="hidden p-3 pb-24 text-slate-100 max-w-2xl mx-auto"></div>
+
+<!-- MODAL: FINALIZAR UTILIZAÇÃO (HORÁRIO FIM + KM FINAL) -->
+<div id="modalFlAppFinalizar" class="hidden fixed inset-0 z-50 bg-black/80 flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-slate-900 border-t sm:border border-slate-700 rounded-t-2xl sm:rounded-2xl w-full max-w-md overflow-hidden shadow-2xl">
+        <div class="flex items-center justify-between px-4 py-3.5 border-b border-slate-800">
+            <h3 class="text-base font-bold text-white flex items-center gap-2">
+                <i class="fas fa-flag-checkered text-sky-400"></i> Finalizar Utilização
+            </h3>
+            <button type="button" onclick="fecharModalFinalizarFLApp()" class="text-slate-400 hover:text-white text-2xl cursor-pointer">&times;</button>
+        </div>
+
+        <div class="p-4 space-y-3.5 max-h-[80vh] overflow-y-auto">
+            <input type="hidden" id="flAppFinMovId">
+            <input type="hidden" id="flAppFinDocId">
+            <input type="hidden" id="flAppFinPlaca">
+            <input type="hidden" id="flAppFinFilialId">
+            <input type="hidden" id="flAppFinKmSaida">
+            <input type="hidden" id="flAppFinDataSaida">
+
+            <div class="p-3 rounded-xl bg-slate-800 border border-slate-700 text-xs space-y-1">
+                <div id="flAppFinResumoPlaca" class="text-sm font-extrabold text-white"></div>
+                <div id="flAppFinResumoCondutor" class="text-slate-300"></div>
+                <div id="flAppFinResumoSaida" class="text-slate-400"></div>
+            </div>
+
+            <div>
+                <label class="block text-xs font-bold uppercase text-slate-400 mb-1">Horário Fim (Parada) *</label>
+                <input type="datetime-local" id="flAppFinHoraFim" class="w-full px-3 py-2.5 rounded-xl bg-slate-800 border border-slate-700 text-white text-sm font-semibold">
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+                <div>
+                    <label class="block text-xs font-bold uppercase text-slate-400 mb-1">KM Final *</label>
+                    <input type="number" inputmode="decimal" step="0.1" id="flAppFinKmFinal" class="w-full px-3 py-2.5 rounded-xl bg-slate-800 border border-slate-700 text-white text-base font-bold">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold uppercase text-slate-400 mb-1">Combustível</label>
+                    <select id="flAppFinCombustivel" class="w-full px-3 py-2.5 rounded-xl bg-slate-800 border border-slate-700 text-white text-sm">
+                        <option value="Cheio">Cheio (4/4)</option>
+                        <option value="3/4">3/4</option>
+                        <option value="Meio Tanque">Meio Tanque</option>
+                        <option value="1/4">1/4</option>
+                        <option value="Reserva">Reserva</option>
+                    </select>
+                </div>
+            </div>
+
+            <div>
+                <label class="block text-xs font-bold uppercase text-slate-400 mb-1">Observações da Parada</label>
+                <textarea id="flAppFinObs" rows="2" placeholder="Alguma avaria ou pendência?" class="w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white text-sm"></textarea>
+            </div>
+        </div>
+
+        <div class="p-3.5 border-t border-slate-800 bg-slate-900 flex gap-2">
+            <button type="button" onclick="fecharModalFinalizarFLApp()" class="w-1/3 py-3 rounded-xl bg-slate-800 text-sm font-bold text-slate-300 cursor-pointer">Cancelar</button>
+            <button type="button" id="flAppBtnConfirmarFim" onclick="confirmarFinalizacaoFLApp()" class="w-2/3 py-3 rounded-xl bg-sky-600 hover:bg-sky-500 text-sm font-extrabold text-white cursor-pointer">
+                <i class="fas fa-check mr-1"></i> Confirmar Parada
+            </button>
+        </div>
+    </div>
+</div>

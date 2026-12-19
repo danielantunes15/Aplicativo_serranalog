@@ -4,7 +4,8 @@ window.MAPA_MENUS = [
     { id: 'servicos', label: 'Serviços', tituloTopo: 'Serviços (Oficina)', setor: 'Manutenção', icon: 'fas fa-toolbox' },
     { id: 'almoxarifado_entregas', label: 'Entregas / EPI', tituloTopo: 'Entrega de Materiais & EPIs', setor: 'Almoxarifado', icon: 'fas fa-hard-hat' },
     { id: 'comboio_abastecimento', label: 'Comboio', tituloTopo: 'Abastecimento Comboio', setor: 'Logística', icon: 'fas fa-gas-pump' },
-    { id: 'campo_controle_baterias', label: 'Baterias', tituloTopo: 'Baterias — Campo & Gruas', setor: 'Campo', icon: 'fas fa-car-battery' }
+    { id: 'campo_controle_baterias', label: 'Baterias', tituloTopo: 'Baterias — Campo & Gruas', setor: 'Campo', icon: 'fas fa-car-battery' },
+    { id: 'frota_leves', label: 'Checklist Frota Leve', tituloTopo: 'Frota Leve — Checklist', setor: 'Gestão de Frotas', icon: 'fas fa-car-side' }
 ];
 
 const pageCache = {};
@@ -13,10 +14,11 @@ const ROTAS = {
     'servicos': 'modules/manutencao/servicos/servicos.html',
     'almoxarifado_entregas': 'modules/almoxarifado/entregas_requisicoes/almoxarifado_entregas.html',
     'comboio_abastecimento': 'modules/logistica/comboio_abastecimento/comboio_abastecimento.html',
-    'campo_controle_baterias': 'modules/campo/controle_baterias/controle_baterias.html'
+    'campo_controle_baterias': 'modules/campo/controle_baterias/controle_baterias.html',
+    'frota_leves': 'modules/gestao_frotas/frotas_leves/frotas_leves_app.html'
 };
 
-const VERSAO_SISTEMA = "1.1.4-apk";
+const VERSAO_SISTEMA = "1.1.5-apk";
 const KEY_CACHE_PERMISSOES = "serranalog_permissoes_cache_v1";
 
 let menusLiberadosAtuais = [];
@@ -584,6 +586,8 @@ window.navegarPara = async function(pagina, elementoClicado) {
             window.initComboioAbastecimento();
         } else if (pagina === 'campo_controle_baterias' && typeof window.initCampoControleBaterias === 'function') {
             window.initCampoControleBaterias();
+        } else if (pagina === 'frota_leves' && typeof window.initFrotaLevesApp === 'function') {
+            window.initFrotaLevesApp();
         }
 
         if (typeof window.atualizarBadgeSyncGlobal === 'function') {

@@ -1,6 +1,6 @@
 // ==================== www/sw.js (CACHE OFFLINE COMPLETO — SERRANALOG APP) ====================
 
-const CACHE_NAME = 'serranalog-app-cache-v1.1.3';
+const CACHE_NAME = 'serranalog-app-cache-v1.1.5';
 
 const ASSETS_LOCAIS = [
     './',
@@ -38,7 +38,9 @@ const ASSETS_LOCAIS = [
     './modules/logistica/comboio_abastecimento/comboio_abastecimento.js',
     './modules/logistica/comboio_abastecimento/comboio_formulario.js',
     './modules/campo/controle_baterias/controle_baterias.html',
-    './modules/campo/controle_baterias/controle_baterias.js'
+    './modules/campo/controle_baterias/controle_baterias.js',
+    './modules/gestao_frotas/frotas_leves/frotas_leves_app.html',
+    './modules/gestao_frotas/frotas_leves/frotas_leves_app.js'
 ];
 
 // Instalação: pré-carrega todos os arquivos essenciais no cache offline
