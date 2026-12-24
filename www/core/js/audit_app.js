@@ -1,7 +1,7 @@
 // ==================== core/js/audit_app.js (AUDITORIA NATIVA [APP] + TOASTS MOBILE) ====================
 (function () {
     const GEO_CACHE_KEY = 'serranalog_app_geo_v1';
-    const APP_VER = '2.0.0';
+    const APP_VER = '2.1.0';
     let promessaGeo = null;
 
     function detectarTagPlataformaApp() {

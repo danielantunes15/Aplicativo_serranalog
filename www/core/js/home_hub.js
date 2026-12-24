@@ -1,4 +1,4 @@
-// ==================== core/js/home_hub.js (HUB INICIAL DE CAMPO — PRÁTICO COM 1 MÃO) ====================
+// ==================== core/js/home_hub.js (HUB INICIAL DE CAMPO v2.1) ====================
 (function () {
     function esc(str) {
         return String(str ?? '')
@@ -22,19 +22,19 @@
         return primeiro.charAt(0).toUpperCase() + primeiro.slice(1).toLowerCase();
     }
 
-    const META_MODULOS = {
+    window.APP_META_MODULOS = {
         servicos: {
             cor: '#38bdf8',
-            bg: 'rgba(56, 189, 248, 0.14)',
-            desc: 'Ordens de Serviço e apontamento',
+            bg: 'rgba(56, 189, 248, 0.15)',
+            desc: 'Ordens de Serviço e oficina',
             acaoLabel: 'Ver O.S. Oficina',
             acaoIcon: 'fas fa-wrench',
             acaoFn: null
         },
         comboio_abastecimento: {
             cor: '#fbbf24',
-            bg: 'rgba(251, 191, 36, 0.14)',
-            desc: 'Lançar diesel e horímetro',
+            bg: 'rgba(251, 191, 36, 0.15)',
+            desc: 'Diesel, litros e horímetro',
             acaoLabel: 'Novo Abastecimento',
             acaoIcon: 'fas fa-gas-pump',
             acaoFn: 'abrirModalComboio',
@@ -42,17 +42,17 @@
         },
         frota_leves: {
             cor: '#34d399',
-            bg: 'rgba(52, 211, 153, 0.14)',
+            bg: 'rgba(52, 211, 153, 0.15)',
             desc: 'Saída, retorno e fotos',
-            acaoLabel: 'Novo Checklist',
+            acaoLabel: 'Checklist Frota',
             acaoIcon: 'fas fa-clipboard-check',
             acaoFn: 'abrirFormChecklistFLApp',
             syncKey: 'frotasLeves'
         },
         almoxarifado_entregas: {
             cor: '#a78bfa',
-            bg: 'rgba(167, 139, 250, 0.14)',
-            desc: 'Entregas de materiais e EPIs',
+            bg: 'rgba(167, 139, 250, 0.15)',
+            desc: 'Entregas de EPIs e peças',
             acaoLabel: 'Entregar EPI',
             acaoIcon: 'fas fa-hard-hat',
             acaoFn: 'abrirModalNovaEntregaEPI',
@@ -60,8 +60,8 @@
         },
         campo_controle_baterias: {
             cor: '#fb7185',
-            bg: 'rgba(251, 113, 133, 0.14)',
-            desc: 'Troca de baterias em gruas',
+            bg: 'rgba(251, 113, 133, 0.15)',
+            desc: 'Trocas de bateria em gruas',
             acaoLabel: 'Trocar Bateria',
             acaoIcon: 'fas fa-car-battery',
             acaoFn: 'abrirModalTrocaBateriaApp',
@@ -82,20 +82,21 @@
             ? await window.obterResumoFilasOfflineApp()
             : { epi: 0, comboio: 0, baterias: 0, frotasLeves: 0, total: 0 };
 
+        const metaMap = window.APP_META_MODULOS;
         const acoesRapidas = menusLiberados.map(m => {
-            const meta = META_MODULOS[m.id] || {};
+            const meta = metaMap[m.id] || {};
             return {
                 id: m.id,
                 label: meta.acaoLabel || m.label,
                 icon: meta.acaoIcon || m.icon,
                 cor: meta.cor || '#38bdf8',
-                bg: meta.bg || 'rgba(56,189,248,0.14)',
+                bg: meta.bg || 'rgba(56,189,248,0.15)',
                 fn: meta.acaoFn || ''
             };
         });
 
         const cardsModulosHtml = menusLiberados.map(m => {
-            const meta = META_MODULOS[m.id] || { cor: '#38bdf8', bg: 'rgba(56,189,248,0.14)', desc: m.setor };
+            const meta = metaMap[m.id] || { cor: '#38bdf8', bg: 'rgba(56,189,248,0.15)', desc: m.setor };
             const qtdPendMod = meta.syncKey ? Number(resumoSync[meta.syncKey] || 0) : 0;
             const badgeMod = qtdPendMod > 0
                 ? `<span class="hub-mod-badge" data-hub-sync-key="${meta.syncKey}">${qtdPendMod} offline</span>`
@@ -124,7 +125,7 @@
                             <i class="fas ${online ? 'fa-wifi' : 'fa-plane'}"></i> ${online ? 'Online' : 'Offline'}
                         </span>
                     </div>
-                    <button type="button" class="hub-branch-pill" onclick="abrirPainelPerfilApp()" title="Ver perfil ou alternar base">
+                    <button type="button" class="hub-branch-pill" onclick="abrirPerfilAssinaturaApp('conta')" title="Ver perfil ou alternar base">
                         <i class="fas fa-building"></i>
                         <span>${esc(filialNome)}</span>
                         <i class="fas fa-chevron-right hub-branch-arrow"></i>
@@ -156,6 +157,14 @@
                     </div>
                     <div class="hub-mod-grid">
                         ${cardsModulosHtml}
+                        <button type="button" class="hub-mod-card" onclick="navegarPara('aprovacoes', this)">
+                            <span id="hubCardBadgeAprov" class="hub-mod-badge" style="display:none; background:rgba(168,85,247,0.22); border-color:rgba(168,85,247,0.5); color:#e9d5ff;">0</span>
+                            <div class="hub-mod-icon" style="background:rgba(168,85,247,0.15); color:#c084fc;">
+                                <i class="fas fa-file-signature"></i>
+                            </div>
+                            <strong class="hub-mod-title">Aprovações</strong>
+                            <span class="hub-mod-desc">Assinar O.C. e Advertências</span>
+                        </button>
                     </div>
                 </div>
             </div>
@@ -195,31 +204,37 @@
 
     async function carregarResumoPendenciasAssinaturaHub() {
         const slot = document.getElementById('hubAssinaturasSlot');
-        if (!slot || !navigator.onLine || !window.supabaseClient || !window.currentUser || !window.currentUser.id) return;
+        if (!slot || !navigator.onLine) return;
 
-        try {
-            const rawFilial = window.currentUser.filial_id;
-            const filialCtx = (rawFilial === null || rawFilial === undefined || rawFilial === '' || rawFilial === 'CENTRAL')
-                ? null
-                : parseInt(String(rawFilial), 10);
+        let total = 0;
+        if (typeof window.atualizarBadgePendenciasAssinaturaApp === 'function') {
+            total = await window.atualizarBadgePendenciasAssinaturaApp();
+        }
 
-            const { data, error } = await window.supabaseClient.rpc('sgc_listar_pendencias_usuario', {
-                p_usuario_id: Number(window.currentUser.id),
-                p_filial_contexto: isNaN(filialCtx) ? null : filialCtx
-            });
-            if (error || !data || !data.ok) return;
+        const cardBadge = document.getElementById('hubCardBadgeAprov');
+        if (cardBadge) {
+            cardBadge.textContent = `${total} pend.`;
+            cardBadge.style.display = total > 0 ? 'inline-flex' : 'none';
+        }
 
-            const total = Number(data.total || 0);
-            if (total > 0) {
-                slot.innerHTML = `
-                    <div class="hub-alert-card sign">
-                        <div class="hub-alert-text">
-                            <strong><i class="fas fa-file-signature"></i> ${total} documento(s) aguardando você no SGC</strong>
-                            <span>Ordens de Compra ou Advertências aguardando sua aprovação/assinatura.</span>
-                        </div>
-                        <button type="button" class="hub-alert-btn sign" onclick="window.open('https://serranaflorestal.com', '_blank')">Abrir SGC</button>
-                    </div>`;
-            }
-        } catch (_) {}
+        if (total > 0) {
+            slot.innerHTML = `
+                <div class="hub-alert-card sign">
+                    <div class="hub-alert-text">
+                        <strong><i class="fas fa-file-signature"></i> ${total} documento(s) aguardando você</strong>
+                        <span>Aprove ou assine com seu PIN de 6 dígitos aqui mesmo no app.</span>
+                    </div>
+                    <button type="button" class="hub-alert-btn sign" onclick="navegarPara('aprovacoes', this)">Assinar</button>
+                </div>`;
+        } else if (window.currentUser && window.currentUser.possui_pin_assinatura === false) {
+            slot.innerHTML = `
+                <div class="hub-alert-card sign">
+                    <div class="hub-alert-text">
+                        <strong><i class="fas fa-pen-nib"></i> Configure sua Assinatura Digital</strong>
+                        <span>Crie sua rubrica com o dedo e seu PIN de 6 dígitos em 30 segundos.</span>
+                    </div>
+                    <button type="button" class="hub-alert-btn sign" onclick="abrirPerfilAssinaturaApp('rubrica')">Configurar</button>
+                </div>`;
+        }
     }
 })();

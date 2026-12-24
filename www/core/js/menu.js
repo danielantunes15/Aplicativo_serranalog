@@ -1,4 +1,6 @@
-// ==================== www/core/js/menu.js (APP MOBILE v2.0.0 — BOTTOM NAV + HUB + GAVETA) ====================
+// ==================== www/core/js/menu.js (APP MOBILE v2.1.0 — MENU MODERNO NATIVO) ====================
+
+window.APP_VERSION_ATUAL = '2.1.0';
 
 window.MAPA_MENUS = [
     { id: 'servicos', label: 'Serviços', tituloTopo: 'Serviços (Oficina)', setor: 'Manutenção', icon: 'fas fa-toolbox' },
@@ -18,7 +20,7 @@ const ROTAS = {
     frota_leves: 'modules/gestao_frotas/frotas_leves/frotas_leves_app.html'
 };
 
-const VERSAO_SISTEMA = '2.0.0-apk';
+const VERSAO_SISTEMA = '2.1.0-apk';
 const KEY_CACHE_PERMISSOES = 'serranalog_permissoes_cache_v1';
 const KEY_ULTIMO_MODULO = 'serranalog_app_ultimo_modulo';
 
@@ -31,9 +33,7 @@ window.getIconSetor = function (setor) {
         'Almoxarifado': 'fas fa-boxes',
         'Logística': 'fas fa-truck',
         'Campo': 'fas fa-tractor',
-        'Gestão de Frotas': 'fas fa-truck-moving',
-        'SSMA': 'fas fa-hard-hat',
-        'RH': 'fas fa-users'
+        'Gestão de Frotas': 'fas fa-truck-moving'
     };
     return icones[setor] || 'fas fa-folder';
 };
@@ -55,65 +55,94 @@ function htmlSkeletonModulo() {
             <div class="mobile-skeleton-card lg"></div>
             <div class="mobile-skeleton-card"></div>
             <div class="mobile-skeleton-card"></div>
-        </div>
-    `;
+        </div>`;
 }
 
-function obterModuloRapidoBottomNav() {
-    if (menusLiberadosAtuais.length === 0) return null;
-    const ultimo = localStorage.getItem(KEY_ULTIMO_MODULO);
-    if (ultimo) {
-        const encontrado = menusLiberadosAtuais.find(m => m.id === ultimo);
-        if (encontrado) return encontrado;
-    }
-    return menusLiberadosAtuais[0];
-}
-
+// ==================== BARRA INFERIOR MODERNA (5 SLOTS + BOTÃO CENTRAL +) ====================
 function renderizarBottomNavApp() {
     const nav = document.getElementById('bottom-nav');
     if (!nav) return;
 
-    const modRapido = obterModuloRapidoBottomNav();
-    const labelMod = modRapido ? modRapido.label : 'Módulos';
-    const iconMod = modRapido ? modRapido.icon : 'fas fa-th-large';
-    const alvoMod = modRapido ? modRapido.id : 'home';
-    const modAtivo = paginaAtivaAtual !== 'home' && menusLiberadosAtuais.some(m => m.id === paginaAtivaAtual);
+    const isHome = paginaAtivaAtual === 'home';
+    const isAprov = paginaAtivaAtual === 'aprovacoes';
+    const isModulo = !isHome && !isAprov;
 
     nav.innerHTML = `
-        <button type="button" class="bottom-nav-btn ${paginaAtivaAtual === 'home' ? 'active' : ''}" onclick="navegarPara('home', this)">
+        <button type="button" class="bottom-nav-btn ${isHome ? 'active' : ''}" onclick="navegarPara('home', this)">
             <i class="fas fa-home"></i>
             <span>Início</span>
         </button>
-        <button type="button" class="bottom-nav-btn ${modAtivo ? 'active' : ''}" onclick="navegarPara('${alvoMod}', this)">
-            <i class="${iconMod}"></i>
-            <span>${labelMod}</span>
+
+        <button type="button" class="bottom-nav-btn ${isAprov ? 'active' : ''}" onclick="navegarPara('aprovacoes', this)">
+            <i class="fas fa-file-signature"></i>
+            <span>Aprovações</span>
+            <span id="badgeBottomNavAprov" class="bottom-nav-badge purple" style="display:none;">0</span>
         </button>
+
+        <div class="bottom-nav-fab-slot">
+            <button type="button" class="bottom-nav-fab" onclick="abrirQuickActionsApp()" aria-label="Ação Rápida" title="Novo Lançamento Rápido">
+                <i class="fas fa-plus"></i>
+            </button>
+        </div>
+
         <button type="button" class="bottom-nav-btn" onclick="abrirCentralSyncApp()">
             <i class="fas fa-cloud-upload-alt"></i>
             <span>Sync</span>
             <span id="badgeBottomNavSync" class="bottom-nav-badge" style="display:none;">0</span>
         </button>
-        <button type="button" class="bottom-nav-btn" onclick="abrirDrawerMenuApp()">
-            <i class="fas fa-bars"></i>
+
+        <button type="button" class="bottom-nav-btn ${isModulo ? 'active' : ''}" onclick="abrirMenuLauncherApp()">
+            <i class="fas fa-th-large"></i>
             <span>Menu</span>
         </button>
     `;
 
-    if (typeof window.atualizarBadgeSyncGlobal === 'function') {
-        window.atualizarBadgeSyncGlobal();
-    }
+    if (typeof window.atualizarBadgeSyncGlobal === 'function') window.atualizarBadgeSyncGlobal();
+    if (typeof window.atualizarBadgePendenciasAssinaturaApp === 'function') window.atualizarBadgePendenciasAssinaturaApp();
 }
 
-window.toggleSetorDrawerApp = function (btn) {
-    const group = btn ? btn.closest('.drawer-sector-group') : null;
-    if (group) group.classList.toggle('collapsed');
+// ==================== QUICK ACTIONS BOTTOM SHEET (BOTÃO CENTRAL +) ====================
+window.abrirQuickActionsApp = function () {
+    if (typeof window.appVibrate === 'function') window.appVibrate(18);
+    const grid = document.getElementById('gridQuickActionsApp');
+    const modal = document.getElementById('modalQuickActionsApp');
+    if (!grid || !modal) return;
+
+    const metaMap = window.APP_META_MODULOS || {};
+    const itens = menusLiberadosAtuais.map(m => {
+        const meta = metaMap[m.id] || {};
+        return `
+            <button type="button" class="quick-sheet-tile" onclick="fecharSheetNativo('modalQuickActionsApp'); abrirAcaoRapidaApp('${m.id}', '${meta.acaoFn || ''}');">
+                <div class="quick-sheet-ic" style="background:${meta.bg || 'rgba(56,189,248,0.15)'}; color:${meta.cor || '#38bdf8'};">
+                    <i class="${meta.acaoIcon || m.icon}"></i>
+                </div>
+                <strong>${meta.acaoLabel || m.label}</strong>
+                <span>${m.setor}</span>
+            </button>`;
+    });
+
+    itens.push(`
+        <button type="button" class="quick-sheet-tile" onclick="fecharSheetNativo('modalQuickActionsApp'); navegarPara('aprovacoes', null);">
+            <div class="quick-sheet-ic" style="background:rgba(168,85,247,0.16); color:#c084fc;">
+                <i class="fas fa-file-signature"></i>
+            </div>
+            <strong>Assinar Pendências</strong>
+            <span>O.C. &amp; Advertências</span>
+        </button>
+    `);
+
+    grid.innerHTML = itens.join('');
+    modal.style.display = 'flex';
 };
 
-function renderizarConteudoDrawerMenu(termoBusca = '') {
-    const container = document.getElementById('listaSetoresMenuApp');
-    if (!container) return;
+// ==================== MODERN NATIVE APP LAUNCHER SHEET (MENU) ====================
+function renderizarGridLauncherApp(termoBusca = '') {
+    const grid = document.getElementById('gridModulosLauncherApp');
+    if (!grid) return;
 
     const termo = String(termoBusca || '').trim().toLowerCase();
+    const metaMap = window.APP_META_MODULOS || {};
+
     const filtrados = menusLiberadosAtuais.filter(m => {
         if (!termo) return true;
         return (
@@ -123,85 +152,68 @@ function renderizarConteudoDrawerMenu(termoBusca = '') {
         );
     });
 
-    const homeItem = !termo ? `
-        <button type="button" class="drawer-nav-item ${paginaAtivaAtual === 'home' ? 'active' : ''}" onclick="selecionarModuloDoDrawer('home')" style="margin-bottom: 8px;">
-            <i class="fas fa-home"></i>
-            <span>Início (Hub de Campo)</span>
-        </button>` : '';
-
     if (filtrados.length === 0) {
-        container.innerHTML = homeItem + `
-            <div style="text-align:center; padding:24px 12px; color:#94a3b8; font-size:0.85rem;">
-                <i class="fas fa-search" style="font-size:1.3rem; margin-bottom:8px; display:block; opacity:0.5;"></i>
-                Nenhum módulo encontrado.
-            </div>`;
+        grid.innerHTML = '<div style="grid-column:1/-1; text-align:center; padding:18px; color:#94a3b8; font-size:0.82rem;">Nenhum módulo encontrado.</div>';
         return;
     }
 
-    const porSetor = {};
-    filtrados.forEach(m => {
-        const setor = m.setor || 'Operacional';
-        if (!porSetor[setor]) porSetor[setor] = [];
-        porSetor[setor].push(m);
-    });
-
-    container.innerHTML = homeItem + Object.keys(porSetor).map(setor => `
-        <div class="drawer-sector-group">
-            <button type="button" class="drawer-sector-header" onclick="toggleSetorDrawerApp(this)">
-                <span class="drawer-sector-header-left">
-                    <i class="${window.getIconSetor(setor)}"></i>
-                    <span>${setor}</span>
-                </span>
-                <i class="fas fa-chevron-down drawer-sector-chevron"></i>
-            </button>
-            <div class="drawer-sector-items">
-                ${porSetor[setor].map(m => `
-                    <button type="button" class="drawer-nav-item ${paginaAtivaAtual === m.id ? 'active' : ''}" onclick="selecionarModuloDoDrawer('${m.id}')">
-                        <i class="${m.icon}"></i>
-                        <span>${m.label}</span>
-                    </button>
-                `).join('')}
-            </div>
-        </div>
-    `).join('');
+    grid.innerHTML = filtrados.map(m => {
+        const meta = metaMap[m.id] || { cor: '#38bdf8', bg: 'rgba(56,189,248,0.15)' };
+        const ativo = paginaAtivaAtual === m.id;
+        return `
+            <button type="button" class="launcher-app-tile ${ativo ? 'active' : ''}" onclick="selecionarModuloDoLauncher('${m.id}')">
+                <div class="launcher-app-ic" style="background:${meta.bg}; color:${meta.cor};">
+                    <i class="${m.icon}"></i>
+                </div>
+                <div class="launcher-app-txt">
+                    <strong>${m.label}</strong>
+                    <span>${m.setor}</span>
+                </div>
+            </button>`;
+    }).join('');
 }
 
-window.abrirDrawerMenuApp = function () {
+window.abrirMenuLauncherApp = function () {
     if (typeof window.appVibrate === 'function') window.appVibrate(15);
     const inp = document.getElementById('inputBuscaMenuApp');
     if (inp) inp.value = '';
-    renderizarConteudoDrawerMenu('');
+    renderizarGridLauncherApp('');
 
-    document.getElementById('appSideDrawer')?.classList.add('open');
-    document.getElementById('appSideDrawerOverlay')?.classList.add('open');
+    const modal = document.getElementById('modalMenuLauncherApp');
+    if (modal) modal.style.display = 'flex';
+    if (typeof window.atualizarBadgePendenciasAssinaturaApp === 'function') {
+        window.atualizarBadgePendenciasAssinaturaApp();
+    }
 };
 
-window.fecharDrawerMenuApp = function () {
-    document.getElementById('appSideDrawer')?.classList.remove('open');
-    document.getElementById('appSideDrawerOverlay')?.classList.remove('open');
+window.fecharMenuLauncherApp = function () {
+    window.fecharSheetNativo('modalMenuLauncherApp');
 };
 
 window.filtrarDrawerMenuApp = function () {
     const inp = document.getElementById('inputBuscaMenuApp');
-    renderizarConteudoDrawerMenu(inp ? inp.value : '');
+    renderizarGridLauncherApp(inp ? inp.value : '');
 };
 
-window.selecionarModuloDoDrawer = function (pagina) {
-    window.fecharDrawerMenuApp();
+window.selecionarModuloDoLauncher = function (pagina) {
+    window.fecharMenuLauncherApp();
     window.navegarPara(pagina, null);
 };
 
+// Aliases de compatibilidade
+window.abrirDrawerMenuApp = window.abrirMenuLauncherApp;
+window.fecharDrawerMenuApp = window.fecharMenuLauncherApp;
+window.selecionarModuloDoDrawer = window.selecionarModuloDoLauncher;
+
+// ==================== PERMISSÕES E BOOT DO MENU ====================
 function aplicarPermissoesNaInterface(permissoesAtuais, navegarPrimeiro = true) {
     const userRole = (window.currentUser && window.currentUser.role) ? window.currentUser.role : 'Operacional';
     const userKey = window.currentUser ? 'user_' + window.currentUser.id : '';
     const cargoKey = (window.currentUser && window.currentUser.cargo_id) ? String(window.currentUser.cargo_id) : null;
 
     let meusMenus = [];
-    if (cargoKey && permissoesAtuais[cargoKey]) {
-        meusMenus = permissoesAtuais[cargoKey];
-    } else if (permissoesAtuais[userRole]) {
-        meusMenus = permissoesAtuais[userRole];
-    }
+    if (cargoKey && permissoesAtuais[cargoKey]) meusMenus = permissoesAtuais[cargoKey];
+    else if (permissoesAtuais[userRole]) meusMenus = permissoesAtuais[userRole];
 
     if (userKey && permissoesAtuais[userKey] && !permissoesAtuais[userKey].includes('__RESET__')) {
         meusMenus = permissoesAtuais[userKey];
@@ -217,22 +229,7 @@ function aplicarPermissoesNaInterface(permissoesAtuais, navegarPrimeiro = true) 
     const menusLiberados = window.MAPA_MENUS.filter(menu => isAdmin || (Array.isArray(meusMenus) && meusMenus.includes(menu.id)));
     menusLiberadosAtuais = menusLiberados;
 
-    if (menusLiberados.length === 0) {
-        const mainContent = document.getElementById('conteudo-principal');
-        if (mainContent) {
-            mainContent.innerHTML = `
-                <div style="display:flex; flex-direction:column; align-items:center; justify-content:center; min-height:65vh; text-align:center; padding:24px;">
-                    <i class="fas fa-lock" style="font-size:3rem; color:#f59e0b; margin-bottom:16px;"></i>
-                    <h2 style="color:#f8fafc; font-size:1.3rem; font-weight:800; margin-bottom:8px;">Sem permissão de acesso</h2>
-                    <p style="color:#94a3b8; max-width:340px; line-height:1.5; font-size:0.9rem;">
-                        Seu usuário não possui liberação para os módulos operacionais deste aplicativo. Solicite acesso ao administrador.
-                    </p>
-                </div>`;
-        }
-        return;
-    }
-
-    renderizarConteudoDrawerMenu('');
+    renderizarGridLauncherApp('');
     renderizarBottomNavApp();
 
     if (navegarPrimeiro) {
@@ -257,11 +254,8 @@ window.renderizarMenu = async function () {
             if (permissoesRemotas && Object.keys(permissoesRemotas).length > 0) {
                 const mudou = JSON.stringify(permissoesRemotas) !== JSON.stringify(permissoesLocais);
                 localStorage.setItem(KEY_CACHE_PERMISSOES, JSON.stringify(permissoesRemotas));
-                if (!temCache) {
-                    aplicarPermissoesNaInterface(permissoesRemotas, true);
-                } else if (mudou) {
-                    aplicarPermissoesNaInterface(permissoesRemotas, false);
-                }
+                if (!temCache) aplicarPermissoesNaInterface(permissoesRemotas, true);
+                else if (mudou) aplicarPermissoesNaInterface(permissoesRemotas, false);
             }
         } catch (_) {
             if (!temCache) aplicarPermissoesNaInterface(permissoesLocais, true);
@@ -269,6 +263,7 @@ window.renderizarMenu = async function () {
     }
 };
 
+// ==================== NAVEGAÇÃO & AÇÕES RÁPIDAS 1 TOQUE ====================
 window.abrirAcaoRapidaApp = async function (pagina, fnAcao) {
     if (typeof window.appVibrate === 'function') window.appVibrate(18);
     await window.navegarPara(pagina, null);
@@ -280,9 +275,7 @@ window.abrirAcaoRapidaApp = async function (pagina, fnAcao) {
 };
 
 window.navegarPara = async function (pagina, elementoClicado) {
-    if (elementoClicado && typeof window.appVibrate === 'function') {
-        window.appVibrate(15);
-    }
+    if (elementoClicado && typeof window.appVibrate === 'function') window.appVibrate(15);
 
     const mainContent = document.getElementById('conteudo-principal');
     const tituloEl = document.getElementById('appHeaderTitle');
@@ -299,6 +292,20 @@ window.navegarPara = async function (pagina, elementoClicado) {
         renderizarBottomNavApp();
         if (typeof window.renderizarHomeHubApp === 'function') {
             await window.renderizarHomeHubApp(menusLiberadosAtuais);
+        }
+        mainContent.scrollTop = 0;
+        return;
+    }
+
+    if (pagina === 'aprovacoes') {
+        paginaAtivaAtual = 'aprovacoes';
+        window.__paginaAtualApp = 'aprovacoes';
+        if (tituloEl) tituloEl.innerText = 'Aprovações & Assinaturas';
+        if (btnVoltar) btnVoltar.style.display = 'inline-flex';
+        if (logoHeader) logoHeader.style.display = 'none';
+        renderizarBottomNavApp();
+        if (typeof window.renderizarTelaAprovacoesApp === 'function') {
+            await window.renderizarTelaAprovacoesApp();
         }
         mainContent.scrollTop = 0;
         return;
@@ -340,9 +347,7 @@ window.navegarPara = async function (pagina, elementoClicado) {
             window.initFrotaLevesApp();
         }
 
-        if (typeof window.atualizarBadgeSyncGlobal === 'function') {
-            window.atualizarBadgeSyncGlobal();
-        }
+        if (typeof window.atualizarBadgeSyncGlobal === 'function') window.atualizarBadgeSyncGlobal();
     } catch (error) {
         console.error('Erro ao carregar módulo:', error);
         mainContent.innerHTML = `

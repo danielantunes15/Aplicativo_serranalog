@@ -139,6 +139,8 @@ function atualizarElementosUsuarioHeader() {
     if (elDrawerUser) elDrawerUser.textContent = window.currentUser.nome_completo || window.currentUser.username || '';
     const elDrawerCargo = document.getElementById('drawerUserCargo');
     if (elDrawerCargo) elDrawerCargo.textContent = window.currentUser.cargo_nome || window.currentUser.role || 'Operacional';
+    const elLauncherInit = document.getElementById('launcherUserInitial');
+    if (elLauncherInit) elLauncherInit.textContent = window.obterIniciaisUsuarioApp(window.currentUser);
 }
 
 window.fazerLogout = async function () {
@@ -320,6 +322,9 @@ async function iniciarSistemaAutorizado() {
 
     if (typeof initDashboard === 'function') await initDashboard();
     if (typeof window.iniciarSistema === 'function') window.iniciarSistema();
+    if (typeof window.atualizarBadgePendenciasAssinaturaApp === 'function') {
+        window.atualizarBadgePendenciasAssinaturaApp();
+    }
 }
 
 document.addEventListener('DOMContentLoaded', async () => {

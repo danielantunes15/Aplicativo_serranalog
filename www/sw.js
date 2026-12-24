@@ -1,6 +1,6 @@
-// ==================== www/sw.js (CACHE OFFLINE COMPLETO — SERRANALOG APP v2.0.0) ====================
+// ==================== www/sw.js (CACHE OFFLINE COMPLETO — SERRANALOG APP v2.1.0) ====================
 
-const CACHE_NAME = 'serranalog-app-cache-v2.0.0';
+const CACHE_NAME = 'serranalog-app-cache-v2.1.0';
 
 const ASSETS_LOCAIS = [
     './',
@@ -11,18 +11,19 @@ const ASSETS_LOCAIS = [
     './assets/logo.png',
     './assets/logoverde.png',
 
-    // Core CSS
     './core/css/global.css',
     './core/css/auth.css',
     './core/css/responsividade.css',
     './core/css/mobile_app.css',
+    './core/css/mobile_assinaturas.css',
 
-    // Core JS
     './core/js/config_manutencao.js',
     './core/js/database.js',
     './core/js/audit_app.js',
     './core/js/auth.js',
     './core/js/estado.js',
+    './core/js/assinaturas_app.js',
+    './core/js/perfil_assinatura_app.js',
     './core/js/home_hub.js',
     './core/js/menu.js',
     './core/js/exportacao.js',
@@ -30,7 +31,6 @@ const ASSETS_LOCAIS = [
     './core/js/mobile_native.js',
     './core/js/apk_updater.js',
 
-    // Módulos Operacionais
     './modules/manutencao/servicos/servicos.html',
     './modules/manutencao/servicos/servicos.css',
     './modules/manutencao/servicos/servicos.js',
@@ -60,9 +60,7 @@ self.addEventListener('activate', (event) => {
     event.waitUntil(
         caches.keys().then((keys) => {
             return Promise.all(
-                keys
-                    .filter((key) => key !== CACHE_NAME)
-                    .map((key) => caches.delete(key))
+                keys.filter((key) => key !== CACHE_NAME).map((key) => caches.delete(key))
             );
         })
     );
@@ -72,25 +70,18 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
     const req = event.request;
     if (req.method !== 'GET') return;
-
     const url = new URL(req.url);
-    if (url.hostname.includes('supabase.co') || url.pathname.endsWith('version.json')) {
-        return;
-    }
-
+    if (url.hostname.includes('supabase.co') || url.pathname.endsWith('version.json')) return;
     if (url.origin === self.location.origin) {
         event.respondWith(
             caches.match(req, { ignoreSearch: true }).then((cachedResponse) => {
-                const fetchPromise = fetch(req)
-                    .then((networkResponse) => {
-                        if (networkResponse && networkResponse.status === 200) {
-                            const clone = networkResponse.clone();
-                            caches.open(CACHE_NAME).then((cache) => cache.put(req, clone));
-                        }
-                        return networkResponse;
-                    })
-                    .catch(() => cachedResponse);
-
+                const fetchPromise = fetch(req).then((networkResponse) => {
+                    if (networkResponse && networkResponse.status === 200) {
+                        const clone = networkResponse.clone();
+                        caches.open(CACHE_NAME).then((cache) => cache.put(req, clone));
+                    }
+                    return networkResponse;
+                }).catch(() => cachedResponse);
                 return cachedResponse || fetchPromise;
             })
         );

@@ -195,49 +195,6 @@
         }
     };
 
-    window.abrirPainelPerfilApp = async function () {
-        window.appVibrate(15);
-        const sessao = window.currentUser || null;
-        const r = await window.obterResumoFilasOfflineApp();
-
-        const elAvatar = document.getElementById('perfilAppAvatarInitial');
-        const elNome = document.getElementById('perfilAppNomeCompleto');
-        const elUser = document.getElementById('perfilAppUser');
-        const elRole = document.getElementById('perfilAppRole');
-        const elVersao = document.getElementById('perfilAppVersao');
-        const elPend = document.getElementById('perfilAppPendencias');
-
-        if (elAvatar && typeof window.obterIniciaisUsuarioApp === 'function') {
-            elAvatar.textContent = window.obterIniciaisUsuarioApp(sessao);
-        }
-        if (elNome) elNome.textContent = sessao ? (sessao.nome_completo || sessao.username || 'Usuário') : '---';
-        if (elUser) elUser.textContent = sessao ? `@${sessao.username || ''}` : '---';
-        if (elRole) elRole.textContent = sessao ? (sessao.cargo_nome || sessao.role || 'Operacional') : '---';
-
-        if (elPend) {
-            elPend.textContent = r.total > 0 ? `${r.total} pendente(s)` : 'Tudo sincronizado';
-            elPend.style.color = r.total > 0 ? '#fbbf24' : '#34d399';
-        }
-
-        if (elVersao) {
-            elVersao.textContent = 'Carregando...';
-            try {
-                const resp = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
-                if (resp.ok) {
-                    const data = await resp.json();
-                    elVersao.textContent = 'v' + (data.version || '2.0.0');
-                } else {
-                    elVersao.textContent = 'v2.0.0';
-                }
-            } catch (_) {
-                elVersao.textContent = 'Offline';
-            }
-        }
-
-        const modal = document.getElementById('modalPerfilApp');
-        if (modal) modal.style.display = 'flex';
-    };
-
     window.limparCacheSeguroApp = async function () {
         window.appVibrate(20);
         if (window.Swal) {
@@ -318,7 +275,14 @@
             }
         }
 
-        for (const id of ['modalPerfilApp', 'modalCentralSyncApp']) {
+        for (const id of [
+            'modalPinKeypadApp',
+            'modalFichaAprovacaoApp',
+            'modalQuickActionsApp',
+            'modalMenuLauncherApp',
+            'modalPerfilApp',
+            'modalCentralSyncApp'
+        ]) {
             const el = document.getElementById(id);
             if (el && el.style.display === 'flex') {
                 window.fecharSheetNativo(id);
@@ -406,6 +370,9 @@
         window.addEventListener('online', () => {
             atualizarBannerOffline();
             window.sincronizarTudoApp(true);
+            if (typeof window.atualizarBadgePendenciasAssinaturaApp === 'function') {
+                window.atualizarBadgePendenciasAssinaturaApp();
+            }
         });
         window.addEventListener('offline', atualizarBannerOffline);
         window.addEventListener('storage', window.atualizarBadgeSyncGlobal);

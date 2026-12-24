@@ -365,3 +365,127 @@ html, body {
 .app-toast-warning i { color: #fbbf24; }
 .app-toast-error { border-left-color: #ef4444; }
 .app-toast-error i { color: #f87171; }
+
+/* ==================== MELHORIAS v2.1: MENU NATIVO MODERNO & LAUNCHER ==================== */
+.mobile-avatar-btn {
+    position: relative;
+}
+
+.app-avatar-status-dot {
+    position: absolute;
+    top: -1px;
+    right: -1px;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    border: 2px solid #0f172a;
+    background: #fbbf24;
+    display: none;
+}
+.app-avatar-status-dot.pronta { background: #34d399; }
+.app-avatar-status-dot.alert  { background: #ef4444; }
+
+/* Barra Inferior Moderna com Botão Central Flutuante (+) */
+.mobile-bottom-nav {
+    display: grid !important;
+    grid-template-columns: 1fr 1fr 64px 1fr 1fr;
+    align-items: center !important;
+    padding: 6px 6px calc(9px + env(safe-area-inset-bottom, 0px)) 6px !important;
+    background: rgba(15, 23, 42, 0.97) !important;
+    backdrop-filter: blur(16px);
+    border-top: 1px solid rgba(148, 163, 184, 0.16) !important;
+    overflow: visible !important;
+}
+
+.bottom-nav-badge.purple { background: #7c3aed; }
+
+.bottom-nav-fab-slot {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+}
+
+.bottom-nav-fab {
+    width: 52px;
+    height: 52px;
+    border-radius: 18px;
+    border: 2px solid rgba(255, 255, 255, 0.18);
+    background: linear-gradient(135deg, #10b981 0%, #0284c7 100%);
+    color: #ffffff;
+    font-size: 1.28rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    margin-top: -22px;
+    box-shadow: 0 10px 24px rgba(14, 165, 233, 0.42);
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+.bottom-nav-fab:active {
+    transform: scale(0.91);
+    box-shadow: 0 4px 12px rgba(14, 165, 233, 0.35);
+}
+
+@keyframes appSheetSlideUp {
+    from { transform: translateY(28px); opacity: 0; }
+    to   { transform: translateY(0); opacity: 1; }
+}
+.native-sheet-panel {
+    animation: appSheetSlideUp 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.quick-sheet-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+}
+.quick-sheet-tile {
+    background: #1e293b;
+    border: 1px solid rgba(148, 163, 184, 0.18);
+    border-radius: 16px;
+    padding: 14px 12px;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 7px;
+    text-align: left;
+    cursor: pointer;
+    transition: transform 0.14s ease, border-color 0.14s ease;
+}
+.quick-sheet-tile:active { transform: scale(0.96); border-color: #38bdf8; }
+.quick-sheet-ic { width: 40px; height: 40px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 1.1rem; }
+.quick-sheet-tile strong { font-size: 0.86rem; font-weight: 800; color: #f8fafc; line-height: 1.2; }
+.quick-sheet-tile span { font-size: 0.71rem; color: #94a3b8; }
+
+.launcher-user-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    background: #1e293b;
+    border: 1px solid rgba(148, 163, 184, 0.16);
+    border-radius: 14px;
+    padding: 11px 12px;
+    margin-bottom: 10px;
+}
+.launcher-user-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.launcher-user-left strong { display: block; font-size: 0.88rem; font-weight: 800; color: #f8fafc; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.launcher-user-left span { display: block; font-size: 0.72rem; color: #94a3b8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.launcher-section-lbl { font-size: 0.7rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; color: #94a3b8; margin: 12px 0 8px 2px; }
+.launcher-apps-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.launcher-app-tile { background: #1e293b; border: 1px solid rgba(148, 163, 184, 0.16); border-radius: 14px; padding: 11px 10px; display: flex; align-items: center; gap: 10px; text-align: left; cursor: pointer; transition: transform 0.14s ease, border-color 0.14s ease; }
+.launcher-app-tile:active { transform: scale(0.96); }
+.launcher-app-tile.active { background: rgba(59, 130, 246, 0.16); border-color: rgba(56, 189, 248, 0.55); }
+.launcher-app-ic { width: 38px; height: 38px; border-radius: 11px; display: flex; align-items: center; justify-content: center; font-size: 1rem; flex-shrink: 0; }
+.launcher-app-txt { min-width: 0; }
+.launcher-app-txt strong { display: block; font-size: 0.83rem; font-weight: 800; color: #f8fafc; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.launcher-app-txt span { display: block; font-size: 0.69rem; color: #94a3b8; }
+
+.launcher-list-actions { display: flex; flex-direction: column; gap: 6px; }
+.launcher-list-row { width: 100%; background: #1e293b; border: 1px solid rgba(148, 163, 184, 0.14); border-radius: 12px; padding: 11px 13px; color: #e2e8f0; font-size: 0.84rem; font-weight: 700; display: flex; align-items: center; justify-content: space-between; gap: 10px; cursor: pointer; }
+.launcher-list-row:active { transform: scale(0.98); background: #273549; }
+.launcher-list-row-left { display: flex; align-items: center; gap: 10px; }
+.launcher-list-row-left i { width: 18px; text-align: center; }
+.launcher-pill-count { padding: 2px 8px; border-radius: 999px; background: #7c3aed; color: #fff; font-size: 0.7rem; font-weight: 800; display: none; align-items: center; justify-content: center; }

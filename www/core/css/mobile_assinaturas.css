@@ -1,0 +1,418 @@
+/* ==================== core/css/mobile_assinaturas.css (ASSINATURAS & APROVAÇÕES NATIVO) ==================== */
+
+.aprov-page-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding-bottom: 16px;
+}
+
+.aprov-top-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.aprov-chips-scroll {
+    display: flex;
+    gap: 7px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    padding: 2px 0;
+}
+.aprov-chips-scroll::-webkit-scrollbar { display: none; }
+
+.aprov-chip {
+    background: #1e293b;
+    border: 1px solid rgba(148, 163, 184, 0.2);
+    color: #94a3b8;
+    padding: 7px 12px;
+    border-radius: 999px;
+    font-size: 0.76rem;
+    font-weight: 700;
+    white-space: nowrap;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    transition: all 0.16s ease;
+}
+.aprov-chip.active {
+    background: rgba(124, 58, 237, 0.24);
+    border-color: rgba(168, 85, 247, 0.6);
+    color: #f3e8ff;
+}
+
+.aprov-refresh-btn {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    border: 1px solid #334155;
+    background: #1e293b;
+    color: #cbd5e1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    flex-shrink: 0;
+}
+.aprov-refresh-btn:active { transform: scale(0.92); }
+
+/* Cards de Pendência Mobile */
+.aprov-card {
+    background: #1e293b;
+    border: 1px solid rgba(148, 163, 184, 0.16);
+    border-radius: 16px;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
+}
+.aprov-card.urgente {
+    border-color: rgba(244, 63, 94, 0.45);
+}
+
+.aprov-card-badges {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.aprov-stage-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 9px;
+    border-radius: 999px;
+    font-size: 0.68rem;
+    font-weight: 800;
+}
+.aprov-stage-pill.st-solic   { background: rgba(168, 85, 247, 0.18); color: #d8b4fe; border: 1px solid rgba(168, 85, 247, 0.4); }
+.aprov-stage-pill.st-sup     { background: rgba(14, 165, 233, 0.18); color: #7dd3fc; border: 1px solid rgba(56, 189, 248, 0.4); }
+.aprov-stage-pill.st-coord   { background: rgba(99, 102, 241, 0.18); color: #a5b4fc; border: 1px solid rgba(129, 140, 248, 0.4); }
+.aprov-stage-pill.st-aprovar { background: rgba(16, 185, 129, 0.18); color: #6ee7b7; border: 1px solid rgba(16, 185, 129, 0.4); }
+.aprov-stage-pill.st-gerente { background: rgba(245, 158, 11, 0.18); color: #fcd34d; border: 1px solid rgba(245, 158, 11, 0.45); }
+
+.aprov-urg-tag {
+    padding: 2px 7px;
+    border-radius: 6px;
+    background: rgba(244, 63, 94, 0.2);
+    border: 1px solid rgba(244, 63, 94, 0.45);
+    color: #fda4af;
+    font-size: 0.64rem;
+    font-weight: 800;
+    text-transform: uppercase;
+}
+
+.aprov-card-title {
+    font-size: 0.94rem;
+    font-weight: 800;
+    color: #f8fafc;
+    line-height: 1.25;
+}
+
+.aprov-card-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 12px;
+    font-size: 0.76rem;
+    color: #94a3b8;
+}
+.aprov-card-meta strong { color: #e2e8f0; }
+
+.aprov-card-actions {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 8px;
+    padding-top: 8px;
+    border-top: 1px solid rgba(148, 163, 184, 0.12);
+}
+
+.aprov-btn-sec {
+    padding: 10px 13px;
+    border-radius: 11px;
+    background: #0f172a;
+    border: 1px solid #334155;
+    color: #e2e8f0;
+    font-size: 0.8rem;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    cursor: pointer;
+}
+.aprov-btn-sec:active { transform: scale(0.96); }
+
+.aprov-btn-pri {
+    padding: 10px 14px;
+    border-radius: 11px;
+    border: none;
+    color: #fff;
+    font-size: 0.82rem;
+    font-weight: 800;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    cursor: pointer;
+}
+.aprov-btn-pri:active { transform: scale(0.97); }
+.aprov-btn-pri.pin     { background: linear-gradient(135deg, #7c3aed, #6d28d9); }
+.aprov-btn-pri.sup     { background: linear-gradient(135deg, #0284c7, #0369a1); }
+.aprov-btn-pri.coord   { background: linear-gradient(135deg, #4f46e5, #4338ca); }
+.aprov-btn-pri.aprovar { background: linear-gradient(135deg, #0f766e, #0d9488); }
+
+.aprov-empty-box {
+    background: #1e293b;
+    border: 1px dashed rgba(148, 163, 184, 0.25);
+    border-radius: 18px;
+    padding: 36px 20px;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+}
+
+/* ==================== TECLADO NUMÉRICO NATIVO DE PIN (6 DÍGITOS) ==================== */
+.pin-doc-summary {
+    background: #1e293b;
+    border: 1px solid rgba(168, 85, 247, 0.35);
+    border-radius: 14px;
+    padding: 12px 14px;
+    margin-bottom: 14px;
+}
+.pin-doc-summary .pin-doc-title {
+    font-size: 0.88rem;
+    font-weight: 800;
+    color: #f8fafc;
+}
+.pin-doc-summary .pin-doc-sub {
+    font-size: 0.74rem;
+    color: #cbd5e1;
+    margin-top: 3px;
+}
+
+.pin-dots-row {
+    display: flex;
+    justify-content: center;
+    gap: 12px;
+    margin: 14px 0 8px 0;
+}
+.pin-dot {
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    border: 2px solid #475569;
+    background: transparent;
+    transition: all 0.14s ease;
+}
+.pin-dot.filled {
+    border-color: #a855f7;
+    background: #a855f7;
+    box-shadow: 0 0 10px rgba(168, 85, 247, 0.5);
+    transform: scale(1.08);
+}
+.pin-dot.error {
+    border-color: #ef4444;
+    background: #ef4444;
+}
+
+.pin-erro-msg {
+    min-height: 18px;
+    text-align: center;
+    font-size: 0.76rem;
+    font-weight: 700;
+    color: #f87171;
+    margin-bottom: 10px;
+}
+
+.pin-keypad-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+    max-width: 310px;
+    margin: 0 auto 14px auto;
+}
+.pin-key {
+    height: 54px;
+    border-radius: 14px;
+    border: 1px solid #334155;
+    background: #1e293b;
+    color: #f8fafc;
+    font-size: 1.35rem;
+    font-weight: 800;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    user-select: none;
+    transition: transform 0.1s ease, background 0.1s ease;
+}
+.pin-key:active {
+    transform: scale(0.93);
+    background: #334155;
+}
+.pin-key.util {
+    font-size: 0.95rem;
+    color: #94a3b8;
+    background: rgba(15, 23, 42, 0.7);
+}
+.pin-key.confirm-key {
+    background: linear-gradient(135deg, #7c3aed, #6d28d9);
+    border-color: #8b5cf6;
+    color: #fff;
+    font-size: 1rem;
+}
+.pin-key:disabled { opacity: 0.45; }
+
+/* ==================== PERFIL, RUBRICA & PIN MOBILE ==================== */
+.perfil-tabs-bar {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+    background: #1e293b;
+    padding: 4px;
+    border-radius: 12px;
+    border: 1px solid #334155;
+    margin-bottom: 14px;
+}
+.perfil-tab-btn {
+    border: none;
+    background: transparent;
+    color: #94a3b8;
+    padding: 8px 6px;
+    border-radius: 9px;
+    font-size: 0.74rem;
+    font-weight: 700;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+}
+.perfil-tab-btn.active {
+    background: #2563eb;
+    color: #fff;
+}
+
+.perfil-status-mini-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    margin-bottom: 12px;
+}
+.perfil-status-pill-card {
+    background: #1e293b;
+    border: 1px solid #334155;
+    border-radius: 11px;
+    padding: 8px 10px;
+    text-align: center;
+}
+.perfil-status-pill-card span {
+    display: block;
+    font-size: 0.63rem;
+    text-transform: uppercase;
+    color: #94a3b8;
+    font-weight: 700;
+}
+.perfil-status-pill-card strong {
+    display: block;
+    font-size: 0.76rem;
+    margin-top: 2px;
+}
+
+.app-rubrica-canvas-wrap {
+    background: #ffffff;
+    border: 2px dashed #64748b;
+    border-radius: 12px;
+    overflow: hidden;
+    position: relative;
+    touch-action: none;
+    height: 150px;
+    margin: 8px 0;
+}
+.app-rubrica-canvas-wrap canvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+    touch-action: none;
+}
+
+.app-rubrica-mode-row {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 8px;
+}
+.app-rubrica-mode-btn {
+    flex: 1;
+    padding: 8px 10px;
+    border-radius: 10px;
+    border: 1px solid #334155;
+    background: #1e293b;
+    color: #cbd5e1;
+    font-size: 0.78rem;
+    font-weight: 700;
+    cursor: pointer;
+}
+.app-rubrica-mode-btn.active {
+    background: rgba(59, 130, 246, 0.2);
+    border-color: #38bdf8;
+    color: #fff;
+}
+
+.app-pin-input {
+    width: 100%;
+    height: 44px;
+    border-radius: 10px;
+    border: 1px solid #334155;
+    background: #0f172a;
+    color: #f8fafc;
+    font-size: 1.15rem;
+    font-weight: 800;
+    letter-spacing: 0.35em;
+    text-align: center;
+    outline: none;
+}
+.app-pin-input:focus { border-color: #a855f7; }
+
+.app-sig-hist-row {
+    background: #1e293b;
+    border: 1px solid #334155;
+    border-radius: 12px;
+    padding: 10px 12px;
+    margin-bottom: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+
+/* Ficha Resumida Mobile */
+.ficha-mob-sec {
+    background: #1e293b;
+    border: 1px solid #334155;
+    border-radius: 13px;
+    padding: 12px 14px;
+    margin-bottom: 10px;
+}
+.ficha-mob-sec h4 {
+    margin: 0 0 8px 0;
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: #38bdf8;
+    font-weight: 800;
+}
+.ficha-mob-kv {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    font-size: 0.8rem;
+}
+.ficha-mob-kv span { display: block; font-size: 0.66rem; color: #94a3b8; text-transform: uppercase; font-weight: 700; }
+.ficha-mob-kv strong { display: block; color: #f8fafc; margin-top: 1px; word-break: break-word; }

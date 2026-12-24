@@ -22,14 +22,15 @@
     <link rel="stylesheet" href="core/css/global.css">
     <link rel="stylesheet" href="core/css/auth.css">
     <link rel="stylesheet" href="core/css/responsividade.css">
-    <link rel="stylesheet" href="core/css/mobile_app.css?v=2.0.0">
+    <link rel="stylesheet" href="core/css/mobile_app.css?v=2.1.0">
+    <link rel="stylesheet" href="core/css/mobile_assinaturas.css?v=2.1.0">
 
     <!-- CSS Externo não-bloqueante -->
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" media="print" onload="this.media='all'">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" media="print" onload="this.media='all'">
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" media="print" onload="this.media='all'">
 
-    <!-- Bibliotecas usadas pelos módulos embarcados (removidos jsPDF/html2canvas não utilizados) -->
+    <!-- Bibliotecas usadas pelos módulos embarcados -->
     <script src="https://cdn.tailwindcss.com" defer></script>
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" defer></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js" defer></script>
@@ -59,7 +60,7 @@
     <!-- App Shell Nativo -->
     <div id="appLayout" class="app-layout" style="display: none;">
 
-        <!-- Cabeçalho Fino (1 Linha) -->
+        <!-- Topo Fino (1 Linha) -->
         <header class="mobile-app-header">
             <div class="mobile-header-left">
                 <button type="button" id="btnVoltarHomeHeader" class="mobile-btn-back" onclick="navegarPara('home', this)" aria-label="Voltar ao Início">
@@ -79,8 +80,9 @@
                     <i class="fas fa-arrow-circle-down"></i>
                     <span id="badge-nova-versao">Nova</span>
                 </button>
-                <button type="button" class="mobile-avatar-btn" onclick="abrirPainelPerfilApp()" title="Perfil, Filial e Suporte do App">
+                <button type="button" class="mobile-avatar-btn" onclick="abrirPerfilAssinaturaApp('conta')" title="Meu Perfil, Rubrica &amp; PIN">
                     <span id="appHeaderUserInitial">U</span>
+                    <span id="appHeaderAvatarDot" class="app-avatar-status-dot"></span>
                 </button>
             </div>
         </header>
@@ -88,50 +90,83 @@
         <span id="loggedUserName" style="display:none;"></span>
 
         <div id="offlineBanner" class="mobile-offline-banner">
-            <i class="fas fa-wifi"></i> Sem sinal. Modo offline ativo — lançamentos serão sincronizados automaticamente.
+            <i class="fas fa-wifi"></i> Sem sinal. Modo offline ativo — seus lançamentos serão sincronizados automaticamente.
         </div>
 
         <main id="conteudo-principal" class="main-content"></main>
 
+        <!-- Barra Inferior Moderna (Início | Aprovações | + | Sync | Menu) -->
         <nav id="bottom-nav" class="mobile-bottom-nav" aria-label="Navegação Principal"></nav>
     </div>
 
-    <!-- Gaveta Lateral (Menu Completo + Seletor de Filial) -->
-    <div id="appSideDrawerOverlay" class="side-drawer-overlay" onclick="fecharDrawerMenuApp()"></div>
-    <aside id="appSideDrawer" class="side-drawer-panel" aria-label="Menu de Módulos">
-        <div class="side-drawer-header">
-            <div class="side-drawer-brand">
-                <img src="assets/logoverde.png" alt="Serranalog" onerror="this.src='assets/logo.png'">
-                <div class="side-drawer-brand-text">
-                    <strong id="drawerUserNome">Serranalog Florestal</strong>
-                    <span id="drawerUserCargo">Operacional</span>
-                </div>
+    <!-- BOTTOM SHEET 1: AÇÃO RÁPIDA (BOTÃO CENTRAL +) -->
+    <div id="modalQuickActionsApp" class="native-sheet-backdrop" onclick="if(event.target===this) fecharSheetNativo('modalQuickActionsApp')">
+        <div class="native-sheet-panel">
+            <div class="native-sheet-handle"></div>
+            <div class="native-sheet-head">
+                <h3><i class="fas fa-bolt" style="color:#fbbf24;"></i> Ação Rápida</h3>
+                <button type="button" class="native-sheet-close" onclick="fecharSheetNativo('modalQuickActionsApp')">&times;</button>
             </div>
-            <button type="button" class="side-drawer-close" onclick="fecharDrawerMenuApp()" aria-label="Fechar Menu">
-                <i class="fas fa-times"></i>
-            </button>
+            <div id="gridQuickActionsApp" class="quick-sheet-grid"></div>
         </div>
+    </div>
 
-        <div id="drawerBranchSlot" class="side-drawer-branch"></div>
+    <!-- BOTTOM SHEET 2: APP LAUNCHER MODERNO (MENU) -->
+    <div id="modalMenuLauncherApp" class="native-sheet-backdrop" onclick="if(event.target===this) fecharMenuLauncherApp()">
+        <div class="native-sheet-panel" style="max-height: 90vh;">
+            <div class="native-sheet-handle"></div>
+            <div class="native-sheet-head">
+                <h3><i class="fas fa-th-large" style="color:#38bdf8;"></i> Menu do Aplicativo</h3>
+                <button type="button" class="native-sheet-close" onclick="fecharMenuLauncherApp()">&times;</button>
+            </div>
 
-        <div class="side-drawer-search">
-            <i class="fas fa-search"></i>
-            <input type="text" id="inputBuscaMenuApp" placeholder="Buscar módulo ou setor..." oninput="filtrarDrawerMenuApp()" autocomplete="off">
+            <div class="launcher-user-bar">
+                <div class="launcher-user-left">
+                    <div class="mobile-avatar-btn" style="width:40px; height:40px; cursor:default;">
+                        <span id="launcherUserInitial">U</span>
+                    </div>
+                    <div style="min-width:0;">
+                        <strong id="drawerUserNome">Usuário</strong>
+                        <span id="drawerUserCargo">Operacional</span>
+                    </div>
+                </div>
+                <button type="button" class="side-drawer-foot-btn" style="padding:7px 11px; font-size:0.74rem;" onclick="fecharMenuLauncherApp(); abrirPerfilAssinaturaApp('rubrica');">
+                    <i class="fas fa-signature" style="color:#c084fc;"></i> Rubrica &amp; PIN
+                </button>
+            </div>
+
+            <div id="drawerBranchSlot" style="margin-bottom: 10px;"></div>
+
+            <div class="side-drawer-search" style="padding: 0 0 8px 0;">
+                <i class="fas fa-search" style="left: 12px;"></i>
+                <input type="text" id="inputBuscaMenuApp" placeholder="Buscar módulo..." oninput="filtrarDrawerMenuApp()" autocomplete="off">
+            </div>
+
+            <div class="launcher-section-lbl">Módulos Operacionais</div>
+            <div id="gridModulosLauncherApp" class="launcher-apps-grid"></div>
+
+            <div class="launcher-section-lbl">Governança &amp; Conta</div>
+            <div class="launcher-list-actions">
+                <button type="button" class="launcher-list-row" onclick="fecharMenuLauncherApp(); navegarPara('aprovacoes', null);">
+                    <span class="launcher-list-row-left"><i class="fas fa-file-signature" style="color:#c084fc;"></i> Aprovações &amp; Assinaturas</span>
+                    <span id="badgeLauncherAprov" class="launcher-pill-count">0</span>
+                </button>
+                <button type="button" class="launcher-list-row" onclick="fecharMenuLauncherApp(); abrirPerfilAssinaturaApp('conta');">
+                    <span class="launcher-list-row-left"><i class="fas fa-user-shield" style="color:#34d399;"></i> Meu Perfil, Senha &amp; Suporte</span>
+                    <i class="fas fa-chevron-right" style="color:#64748b; font-size:0.75rem;"></i>
+                </button>
+                <button type="button" class="launcher-list-row" onclick="fecharMenuLauncherApp(); abrirCentralSyncApp();">
+                    <span class="launcher-list-row-left"><i class="fas fa-cloud-upload-alt" style="color:#38bdf8;"></i> Central de Sincronização Offline</span>
+                    <i class="fas fa-chevron-right" style="color:#64748b; font-size:0.75rem;"></i>
+                </button>
+                <button type="button" class="launcher-list-row" style="color:#fca5a5; border-color:rgba(239,68,68,0.28);" onclick="fecharMenuLauncherApp(); fazerLogout();">
+                    <span class="launcher-list-row-left"><i class="fas fa-sign-out-alt" style="color:#f87171;"></i> Sair da Conta</span>
+                </button>
+            </div>
         </div>
+    </div>
 
-        <div id="listaSetoresMenuApp" class="side-drawer-body"></div>
-
-        <div class="side-drawer-footer">
-            <button type="button" class="side-drawer-foot-btn" onclick="fecharDrawerMenuApp(); abrirPainelPerfilApp();">
-                <i class="fas fa-user-circle" style="color:#34d399;"></i> Perfil / App
-            </button>
-            <button type="button" class="side-drawer-foot-btn danger" onclick="fecharDrawerMenuApp(); fazerLogout();">
-                <i class="fas fa-sign-out-alt"></i> Sair
-            </button>
-        </div>
-    </aside>
-
-    <!-- Bottom Sheet: Central de Sincronização Unificada (4 Filas) -->
+    <!-- BOTTOM SHEET 3: CENTRAL DE SINCRONIZAÇÃO (4 FILAS) -->
     <div id="modalCentralSyncApp" class="native-sheet-backdrop" onclick="if(event.target===this) fecharSheetNativo('modalCentralSyncApp')">
         <div class="native-sheet-panel">
             <div class="native-sheet-handle"></div>
@@ -141,26 +176,11 @@
             </div>
 
             <div class="native-info-card">
-                <div class="native-info-row">
-                    <span>Status da Rede</span>
-                    <strong id="syncStatusRede">Online</strong>
-                </div>
-                <div class="native-info-row">
-                    <span>Entregas / EPI pendentes</span>
-                    <strong id="syncQtdEpi" style="color:#fbbf24;">0</strong>
-                </div>
-                <div class="native-info-row">
-                    <span>Comboio (Abastecimentos)</span>
-                    <strong id="syncQtdComboio" style="color:#fbbf24;">0</strong>
-                </div>
-                <div class="native-info-row">
-                    <span>Baterias (Campo / Gruas)</span>
-                    <strong id="syncQtdBaterias" style="color:#fbbf24;">0</strong>
-                </div>
-                <div class="native-info-row">
-                    <span>Checklist Frota Leve</span>
-                    <strong id="syncQtdFrotasLeves" style="color:#fbbf24;">0</strong>
-                </div>
+                <div class="native-info-row"><span>Status da Rede</span><strong id="syncStatusRede">Online</strong></div>
+                <div class="native-info-row"><span>Entregas / EPI pendentes</span><strong id="syncQtdEpi" style="color:#fbbf24;">0</strong></div>
+                <div class="native-info-row"><span>Comboio (Abastecimentos)</span><strong id="syncQtdComboio" style="color:#fbbf24;">0</strong></div>
+                <div class="native-info-row"><span>Baterias (Campo / Gruas)</span><strong id="syncQtdBaterias" style="color:#fbbf24;">0</strong></div>
+                <div class="native-info-row"><span>Checklist Frota Leve</span><strong id="syncQtdFrotasLeves" style="color:#fbbf24;">0</strong></div>
             </div>
 
             <button type="button" id="btnSincronizarTudoApp" class="native-sheet-btn" style="background:linear-gradient(135deg,#10b981,#059669);" onclick="sincronizarTudoApp(false)">
@@ -169,56 +189,189 @@
         </div>
     </div>
 
-    <!-- Bottom Sheet: Perfil, Base Ativa & Suporte do App -->
-    <div id="modalPerfilApp" class="native-sheet-backdrop" onclick="if(event.target===this) fecharSheetNativo('modalPerfilApp')">
+    <!-- BOTTOM SHEET 4: FICHA RESUMIDA DE APROVAÇÃO -->
+    <div id="modalFichaAprovacaoApp" class="native-sheet-backdrop" onclick="if(event.target===this) fecharSheetNativo('modalFichaAprovacaoApp')">
+        <div class="native-sheet-panel" style="max-height: 90vh;">
+            <div class="native-sheet-handle"></div>
+            <div class="native-sheet-head">
+                <h3 id="fichaAprovAppTitulo"><i class="fas fa-file-alt" style="color:#38bdf8;"></i> Detalhes</h3>
+                <button type="button" class="native-sheet-close" onclick="fecharSheetNativo('modalFichaAprovacaoApp')">&times;</button>
+            </div>
+            <div id="fichaAprovAppBody"></div>
+            <div id="fichaAprovAppFooter" style="margin-top: 8px;"></div>
+        </div>
+    </div>
+
+    <!-- BOTTOM SHEET 5: TECLADO NUMÉRICO NATIVO DE PIN (6 DÍGITOS) -->
+    <div id="modalPinKeypadApp" class="native-sheet-backdrop" onclick="if(event.target===this) fecharSheetNativo('modalPinKeypadApp')">
         <div class="native-sheet-panel">
             <div class="native-sheet-handle"></div>
             <div class="native-sheet-head">
-                <h3><i class="fas fa-user-shield" style="color:#34d399;"></i> Perfil &amp; Suporte do App</h3>
+                <h3><i class="fas fa-lock" style="color:#c084fc;"></i> Confirmar Assinatura (PIN)</h3>
+                <button type="button" class="native-sheet-close" onclick="fecharSheetNativo('modalPinKeypadApp')">&times;</button>
+            </div>
+
+            <div class="pin-doc-summary">
+                <div id="pinKeypadDocTitle" class="pin-doc-title">Documento</div>
+                <div id="pinKeypadDocSub" class="pin-doc-sub">Digite seu PIN pessoal de 6 dígitos</div>
+            </div>
+
+            <div id="pinDotsRow" class="pin-dots-row">
+                <span class="pin-dot"></span>
+                <span class="pin-dot"></span>
+                <span class="pin-dot"></span>
+                <span class="pin-dot"></span>
+                <span class="pin-dot"></span>
+                <span class="pin-dot"></span>
+            </div>
+            <div id="pinKeypadErroMsg" class="pin-erro-msg"></div>
+
+            <div class="pin-keypad-grid">
+                <button type="button" class="pin-key" onclick="digitarTeclaPinApp('1')">1</button>
+                <button type="button" class="pin-key" onclick="digitarTeclaPinApp('2')">2</button>
+                <button type="button" class="pin-key" onclick="digitarTeclaPinApp('3')">3</button>
+                <button type="button" class="pin-key" onclick="digitarTeclaPinApp('4')">4</button>
+                <button type="button" class="pin-key" onclick="digitarTeclaPinApp('5')">5</button>
+                <button type="button" class="pin-key" onclick="digitarTeclaPinApp('6')">6</button>
+                <button type="button" class="pin-key" onclick="digitarTeclaPinApp('7')">7</button>
+                <button type="button" class="pin-key" onclick="digitarTeclaPinApp('8')">8</button>
+                <button type="button" class="pin-key" onclick="digitarTeclaPinApp('9')">9</button>
+                <button type="button" class="pin-key util" onclick="digitarTeclaPinApp('CLEAR')" title="Limpar">C</button>
+                <button type="button" class="pin-key" onclick="digitarTeclaPinApp('0')">0</button>
+                <button type="button" class="pin-key util" onclick="digitarTeclaPinApp('BACK')" title="Apagar"><i class="fas fa-backspace"></i></button>
+            </div>
+
+            <button type="button" id="btnPinConfirmarKey" class="native-sheet-btn" style="background:linear-gradient(135deg,#7c3aed,#6d28d9);" onclick="confirmarAssinaturaPinApp()" disabled>
+                <i class="fas fa-signature"></i> Assinar Documento
+            </button>
+        </div>
+    </div>
+
+    <!-- BOTTOM SHEET 6: MEU PERFIL, RUBRICA & PIN, HISTÓRICO E SENHA -->
+    <div id="modalPerfilApp" class="native-sheet-backdrop" onclick="if(event.target===this) fecharSheetNativo('modalPerfilApp')">
+        <div class="native-sheet-panel" style="max-height: 92vh;">
+            <div class="native-sheet-handle"></div>
+            <div class="native-sheet-head">
+                <h3><i class="fas fa-user-shield" style="color:#34d399;"></i> Meu Perfil &amp; Assinatura</h3>
                 <button type="button" class="native-sheet-close" onclick="fecharSheetNativo('modalPerfilApp')">&times;</button>
             </div>
 
-            <div style="display:flex; align-items:center; gap:12px; margin-bottom:14px;">
-                <div class="mobile-avatar-btn" style="width:46px; height:46px; font-size:0.95rem; cursor:default;">
+            <div style="display:flex; align-items:center; gap:12px; margin-bottom:12px;">
+                <div class="mobile-avatar-btn" style="width:44px; height:44px; font-size:0.9rem; cursor:default;">
                     <span id="perfilAppAvatarInitial">U</span>
                 </div>
                 <div style="min-width:0;">
-                    <div id="perfilAppNomeCompleto" style="font-weight:800; font-size:0.95rem; color:#f8fafc; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">Usuário</div>
-                    <div id="perfilAppUser" style="font-size:0.78rem; color:#94a3b8;">@usuario</div>
+                    <div id="perfilAppNomeCompleto" style="font-weight:800; font-size:0.92rem; color:#f8fafc; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">Usuário</div>
+                    <div id="perfilAppUser" style="font-size:0.76rem; color:#94a3b8;">@usuario</div>
                 </div>
             </div>
 
-            <div class="native-info-card">
-                <div class="native-info-row">
-                    <span>Cargo / Função</span>
-                    <strong id="perfilAppRole">---</strong>
-                </div>
-                <div class="native-info-row" style="flex-direction:column; align-items:stretch; gap:6px;">
-                    <span>Base / Filial Ativa</span>
-                    <div id="perfilAppBranchSlot"></div>
-                </div>
-                <div class="native-info-row">
-                    <span>Versão Instalada</span>
-                    <strong id="perfilAppVersao" style="color:#38bdf8;">v2.0.0</strong>
-                </div>
-                <div class="native-info-row">
-                    <span>Pendências Offline (4 filas)</span>
-                    <strong id="perfilAppPendencias" style="color:#34d399;">Tudo sincronizado</strong>
-                </div>
+            <div class="perfil-tabs-bar">
+                <button type="button" class="perfil-tab-btn active" data-perfil-tab="conta" onclick="mudarAbaPerfilApp('conta')">
+                    <i class="fas fa-id-card"></i> Conta &amp; App
+                </button>
+                <button type="button" class="perfil-tab-btn" data-perfil-tab="rubrica" onclick="mudarAbaPerfilApp('rubrica')">
+                    <i class="fas fa-signature"></i> Rubrica &amp; PIN
+                </button>
+                <button type="button" class="perfil-tab-btn" data-perfil-tab="historico" onclick="mudarAbaPerfilApp('historico')">
+                    <i class="fas fa-history"></i> Assinaturas
+                </button>
             </div>
 
-            <button type="button" class="native-sheet-btn" style="background:#3b82f6;" onclick="fecharSheetNativo('modalPerfilApp'); if(typeof verificarAtualizacaoApp==='function') verificarAtualizacaoApp(false);">
-                <i class="fas fa-cloud-download-alt"></i> Verificar Atualização
-            </button>
-            <button type="button" class="native-sheet-btn" style="background:#f59e0b; color:#0f172a;" onclick="fecharSheetNativo('modalPerfilApp'); abrirCentralSyncApp();">
-                <i class="fas fa-sync-alt"></i> Abrir Central de Sincronização
-            </button>
-            <button type="button" class="native-sheet-btn" style="background:#334155;" onclick="limparCacheSeguroApp()">
-                <i class="fas fa-broom"></i> Limpar Cache (Protege Filas Offline)
-            </button>
-            <button type="button" class="native-sheet-btn" style="background:rgba(239,68,68,0.16); color:#fca5a5; border:1px solid rgba(239,68,68,0.4);" onclick="fecharSheetNativo('modalPerfilApp'); fazerLogout();">
-                <i class="fas fa-sign-out-alt"></i> Sair da Conta
-            </button>
+            <div id="perfilPane-conta">
+                <div class="native-info-card">
+                    <div class="native-info-row"><span>Cargo / Função</span><strong id="perfilAppRole">---</strong></div>
+                    <div class="native-info-row" style="flex-direction:column; align-items:stretch; gap:6px;">
+                        <span>Base / Filial Ativa</span>
+                        <div id="perfilAppBranchSlot"></div>
+                    </div>
+                    <div class="native-info-row"><span>Versão do App</span><strong id="perfilAppVersao" style="color:#38bdf8;">v2.1.0</strong></div>
+                    <div class="native-info-row"><span>Pendências Offline</span><strong id="perfilAppPendencias" style="color:#34d399;">Tudo sincronizado</strong></div>
+                </div>
+
+                <div class="native-info-card">
+                    <div style="font-size:0.74rem; font-weight:800; color:#38bdf8; text-transform:uppercase; margin-bottom:8px;">Alterar Senha de Acesso</div>
+                    <div style="display:flex; flex-direction:column; gap:8px;">
+                        <input type="password" id="appSenhaAtual" class="app-branch-select" style="color:#fff;" placeholder="Senha atual">
+                        <input type="password" id="appSenhaNova" class="app-branch-select" style="color:#fff;" placeholder="Nova senha (mín. 8 caract., letras e números)">
+                        <input type="password" id="appSenhaConf" class="app-branch-select" style="color:#fff;" placeholder="Confirmar nova senha">
+                        <button type="button" class="native-sheet-btn" style="margin-top:2px; background:#0284c7;" onclick="trocarMinhaSenhaApp()">
+                            <i class="fas fa-key"></i> Atualizar Senha
+                        </button>
+                    </div>
+                </div>
+
+                <button type="button" class="native-sheet-btn" style="background:#3b82f6;" onclick="fecharSheetNativo('modalPerfilApp'); if(typeof verificarAtualizacaoApp==='function') verificarAtualizacaoApp(false);">
+                    <i class="fas fa-cloud-download-alt"></i> Verificar Atualização
+                </button>
+                <button type="button" class="native-sheet-btn" style="background:#334155;" onclick="limparCacheSeguroApp()">
+                    <i class="fas fa-broom"></i> Limpar Cache (Protege Filas Offline)
+                </button>
+                <button type="button" class="native-sheet-btn" style="background:rgba(239,68,68,0.16); color:#fca5a5; border:1px solid rgba(239,68,68,0.4);" onclick="fecharSheetNativo('modalPerfilApp'); fazerLogout();">
+                    <i class="fas fa-sign-out-alt"></i> Sair da Conta
+                </button>
+            </div>
+
+            <div id="perfilPane-rubrica" style="display:none;">
+                <div class="perfil-status-mini-grid">
+                    <div class="perfil-status-pill-card"><span>Identidade</span><strong id="perfilChipIdentidade" style="color:#94a3b8;">...</strong></div>
+                    <div class="perfil-status-pill-card"><span>PIN 6 Díg.</span><strong id="perfilChipPin" style="color:#94a3b8;">...</strong></div>
+                    <div class="perfil-status-pill-card"><span>Rubrica</span><strong id="perfilChipRubrica" style="color:#94a3b8;">...</strong></div>
+                </div>
+
+                <div id="appRubricaSalvaPreview" style="margin-bottom:10px;"></div>
+
+                <div class="app-rubrica-mode-row">
+                    <button type="button" class="app-rubrica-mode-btn active" data-rub-mode="desenhar" onclick="alternarModoRubricaApp('desenhar')">
+                        <i class="fas fa-pen"></i> Desenhar c/ Dedo
+                    </button>
+                    <button type="button" class="app-rubrica-mode-btn" data-rub-mode="carimbo" onclick="alternarModoRubricaApp('carimbo')">
+                        <i class="fas fa-font"></i> Carimbo
+                    </button>
+                </div>
+
+                <div id="appBoxRubricaDesenhar">
+                    <div class="app-rubrica-canvas-wrap">
+                        <canvas id="appCanvasRubrica"></canvas>
+                    </div>
+                    <div style="display:flex; gap:8px; justify-content:flex-end; margin-bottom:10px;">
+                        <button type="button" class="aprov-btn-sec" style="padding:6px 10px; font-size:0.74rem;" onclick="desfazerPadRubricaApp()"><i class="fas fa-undo"></i> Desfazer</button>
+                        <button type="button" class="aprov-btn-sec" style="padding:6px 10px; font-size:0.74rem;" onclick="limparPadRubricaApp()"><i class="fas fa-eraser"></i> Limpar</button>
+                    </div>
+                </div>
+
+                <div id="appBoxRubricaCarimbo" style="display:none; margin-bottom:10px;">
+                    <div style="background:#fff; border-radius:10px; padding:10px; text-align:center; margin-bottom:8px;">
+                        <img id="appPreviewCarimboImg" alt="Preview Carimbo" style="max-height:58px; max-width:100%; object-fit:contain;">
+                    </div>
+                    <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:6px;">
+                        <button type="button" class="aprov-btn-sec" style="padding:7px; font-size:0.72rem;" onclick="selecionarEstiloCarimboApp('elegante')">Elegante</button>
+                        <button type="button" class="aprov-btn-sec" style="padding:7px; font-size:0.72rem;" onclick="selecionarEstiloCarimboApp('manuscrita')">Manuscrita</button>
+                        <button type="button" class="aprov-btn-sec" style="padding:7px; font-size:0.72rem;" onclick="selecionarEstiloCarimboApp('executiva')">Executiva</button>
+                    </div>
+                </div>
+
+                <div class="native-info-card" style="display:flex; flex-direction:column; gap:8px;">
+                    <div style="font-size:0.74rem; font-weight:800; color:#c084fc; text-transform:uppercase;">PIN de Assinatura (6 Números)</div>
+                    <div id="appPinAtualWrap" style="display:none;">
+                        <input type="password" id="appPinAtualInput" class="app-pin-input" inputmode="numeric" maxlength="6" placeholder="PIN Atual (6 díg.)">
+                    </div>
+                    <input type="password" id="appPinNovoInput" class="app-pin-input" inputmode="numeric" maxlength="6" placeholder="Novo PIN (6 dígitos)">
+                    <input type="password" id="appPinConfInput" class="app-pin-input" inputmode="numeric" maxlength="6" placeholder="Confirmar PIN">
+                    <label id="appTermoAssinWrap" style="display:flex; align-items:flex-start; gap:8px; font-size:0.72rem; color:#cbd5e1; line-height:1.4; padding:6px 2px;">
+                        <input type="checkbox" id="appChkTermoLei" style="margin-top:2px;">
+                        <span><strong>Termo de Ciência (Lei nº 14.063/2020):</strong> Declaro que meu PIN de 6 dígitos é pessoal e intransferível, assumindo responsabilidade pelos documentos assinados no SGC.</span>
+                    </label>
+                </div>
+
+                <button type="button" id="btnSalvarRubricaPinApp" class="native-sheet-btn" style="background:linear-gradient(135deg,#7c3aed,#6d28d9);" onclick="salvarRubricaPinApp()">
+                    <i class="fas fa-save"></i> Salvar Rubrica &amp; PIN
+                </button>
+            </div>
+
+            <div id="perfilPane-historico" style="display:none;">
+                <div id="appListaHistoricoAssinaturas"></div>
+            </div>
         </div>
     </div>
 
@@ -229,15 +382,17 @@
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
 
     <!-- Core do Aplicativo -->
-    <script src="core/js/database.js?v=2.0.0" defer></script>
-    <script src="core/js/audit_app.js?v=2.0.0" defer></script>
-    <script src="core/js/auth.js?v=2.0.0" defer></script>
+    <script src="core/js/database.js?v=2.1.0" defer></script>
+    <script src="core/js/audit_app.js?v=2.1.0" defer></script>
+    <script src="core/js/auth.js?v=2.1.0" defer></script>
     <script src="core/js/estado.js" defer></script>
-    <script src="core/js/home_hub.js?v=2.0.0" defer></script>
-    <script src="core/js/menu.js?v=2.0.0" defer></script>
+    <script src="core/js/assinaturas_app.js?v=2.1.0" defer></script>
+    <script src="core/js/perfil_assinatura_app.js?v=2.1.0" defer></script>
+    <script src="core/js/home_hub.js?v=2.1.0" defer></script>
+    <script src="core/js/menu.js?v=2.1.0" defer></script>
     <script src="core/js/exportacao.js" defer></script>
     <script src="core/js/app.js" defer></script>
-    <script src="core/js/mobile_native.js?v=2.0.0" defer></script>
+    <script src="core/js/mobile_native.js?v=2.1.0" defer></script>
 
     <!-- Módulos Operacionais -->
     <script src="modules/manutencao/servicos/servicos.js" defer></script>
