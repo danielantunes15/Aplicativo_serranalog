@@ -1,6 +1,6 @@
-// ==================== www/sw.js (CACHE 100% OFFLINE — SERRANALOG APP v2.2.1) ====================
+// ==================== www/sw.js (CACHE 100% OFFLINE — SERRANALOG APP v2.2.3) ====================
 
-const CACHE_NAME = 'serranalog-app-cache-v2.2.1';
+const CACHE_NAME = 'serranalog-app-cache-v2.2.3';
 const DOCS_CACHE_NAME = 'serranalog-docs-frota-v1';
 
 const ASSETS_LOCAIS = [

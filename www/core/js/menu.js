@@ -1,6 +1,6 @@
-// ==================== www/core/js/menu.js (APP MOBILE v2.2.1 — MENU MODERNO NATIVO) ====================
+// ==================== www/core/js/menu.js (APP MOBILE v2.2.3 — MENU MODERNO NATIVO) ====================
 
-window.APP_VERSION_ATUAL = '2.2.1';
+window.APP_VERSION_ATUAL = '2.2.3';
 
 window.MAPA_MENUS = [
     { id: 'servicos', label: 'Serviços', tituloTopo: 'Serviços (Oficina)', setor: 'Manutenção', icon: 'fas fa-toolbox' },
@@ -20,7 +20,7 @@ const ROTAS = {
     frota_leves: 'modules/gestao_frotas/frotas_leves/frotas_leves_app.html'
 };
 
-const VERSAO_SISTEMA = '2.2.1-apk';
+const VERSAO_SISTEMA = '2.2.3-apk';
 const KEY_CACHE_PERMISSOES = 'serranalog_permissoes_cache_v1';
 const KEY_ULTIMO_MODULO = 'serranalog_app_ultimo_modulo';
 
@@ -118,8 +118,8 @@ window.abrirQuickActionsApp = function () {
         `
             <button type="button" class="quick-sheet-tile" onclick="fecharSheetNativo('modalQuickActionsApp'); navegarPara('pasta_frota', null);">
                 <div class="quick-sheet-ic" style="background:rgba(96,165,250,0.16); color:#60a5fa;"><i class="fas fa-folder-open"></i></div>
-                <strong>Pasta da Frota</strong>
-                <span>CRLV &amp; AET Offline</span>
+                <strong>Pasta de CRLV</strong>
+                <span>Frotas por Categoria</span>
             </button>
         `
     ];
@@ -166,7 +166,7 @@ function renderizarGridLauncherApp(termoBusca = '') {
 
     const extrasNativos = [
         { id: 'scanner_360', label: 'Scanner 360º', setor: 'Consulta Rápida', icon: 'fas fa-qrcode', cor: '#22d3ee', bg: 'rgba(34,211,238,0.15)' },
-        { id: 'pasta_frota', label: 'CRLV & AET', setor: 'Pasta Offline', icon: 'fas fa-folder-open', cor: '#60a5fa', bg: 'rgba(96,165,250,0.15)' },
+        { id: 'pasta_frota', label: 'Pasta CRLV', setor: 'Pasta Offline', icon: 'fas fa-folder-open', cor: '#60a5fa', bg: 'rgba(96,165,250,0.15)' },
         { id: 'nova_advertencia', label: 'Abordagem RH', setor: 'Advertências', icon: 'fas fa-gavel', cor: '#fbbf24', bg: 'rgba(245,158,11,0.15)' }
     ];
 
@@ -339,7 +339,7 @@ window.navegarPara = async function (pagina, elementoClicado) {
     const vistasNativas = {
         home: { titulo: 'Serranalog', fn: () => window.renderizarHomeHubApp?.(menusLiberadosAtuais), isHome: true },
         aprovacoes: { titulo: 'Aprovações & Assinaturas', fn: () => window.renderizarTelaAprovacoesApp?.() },
-        pasta_frota: { titulo: 'Pasta Digital (CRLV/AET)', fn: () => window.renderizarTelaPastaFrotaApp?.() },
+        pasta_frota: { titulo: 'Pasta de CRLV', fn: () => window.renderizarTelaPastaFrotaApp?.() },
         scanner_360: { titulo: 'Scanner & Cartão 360º', fn: () => window.renderizarTelaScanner360App?.() },
         nova_advertencia: { titulo: 'Abordagem / Advertência', fn: () => window.renderizarTelaNovaAdvertenciaApp?.() }
     };

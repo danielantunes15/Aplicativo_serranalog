@@ -85,7 +85,7 @@
         const metaMap = window.APP_META_MODULOS;
         const acoesRapidas = [
             { id: 'scanner_360', label: 'Scanner / Placa 360º', icon: 'fas fa-qrcode', cor: '#22d3ee', bg: 'rgba(34,211,238,0.16)', fn: '' },
-            { id: 'pasta_frota', label: 'CRLV & AET', icon: 'fas fa-folder-open', cor: '#60a5fa', bg: 'rgba(96,165,250,0.16)', fn: '' },
+            { id: 'pasta_frota', label: 'Pasta CRLV', icon: 'fas fa-folder-open', cor: '#60a5fa', bg: 'rgba(96,165,250,0.16)', fn: '' },
             ...menusLiberados.map(m => {
                 const meta = metaMap[m.id] || {};
                 return {
@@ -171,8 +171,8 @@
                             <div class="hub-mod-icon" style="background:rgba(96,165,250,0.15); color:#60a5fa;">
                                 <i class="fas fa-folder-open"></i>
                             </div>
-                            <strong class="hub-mod-title">Pasta da Frota</strong>
-                            <span class="hub-mod-desc">CRLV &amp; AET p/ uso offline</span>
+                            <strong class="hub-mod-title">Pasta de CRLV</strong>
+                            <span class="hub-mod-desc">Frotas por categoria e CRLV</span>
                         </button>
                         <button type="button" class="hub-mod-card" onclick="navegarPara('aprovacoes', this)">
                             <span id="hubCardBadgeAprov" class="hub-mod-badge" style="display:none; background:rgba(168,85,247,0.22); border-color:rgba(168,85,247,0.5); color:#e9d5ff;">0</span>
