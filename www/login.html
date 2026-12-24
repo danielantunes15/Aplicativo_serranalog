@@ -4,10 +4,9 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#0f172a">
-    <title>Serranalog Manutenção - Login</title>
+    <title>Serranalog Operacional - Login</title>
     <link rel="icon" href="assets/logo.png" type="image/png">
 
-    <!-- Registra Service Worker para cache offline instantâneo -->
     <script>
         if ('serviceWorker' in navigator) {
             window.addEventListener('load', () => {
@@ -16,12 +15,28 @@
         }
     </script>
 
-    <!-- CSS Local (carrega em 0ms offline) -->
     <link rel="stylesheet" href="login.css">
-
-    <!-- CSS Externo não-bloqueante (nunca trava a abertura sem internet) -->
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" media="print" onload="this.media='all'">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" media="print" onload="this.media='all'">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" media="print" onload="this.media='all'">
+    <style>
+        .btn-toggle-pass {
+            position: absolute;
+            right: 12px;
+            top: 50%;
+            transform: translateY(-50%);
+            background: transparent;
+            border: none;
+            color: #94a3b8;
+            font-size: 1rem;
+            padding: 6px;
+            cursor: pointer;
+            z-index: 3;
+        }
+        .input-group input[type="password"],
+        .input-group input.pass-field {
+            padding-right: 42px !important;
+        }
+    </style>
 </head>
 <body class="dark-theme">
     <script src="core/js/config_manutencao.js"></script>
@@ -37,10 +52,6 @@
             Estamos realizando melhorias e atualizações em nossos servidores.<br>
             Por favor, aguarde. Voltaremos em breve!
         </p>
-        <div style="display: flex; align-items: center; gap: 10px; background: rgba(16, 185, 129, 0.1); padding: 10px 20px; border-radius: 50px; border: 1px solid rgba(16, 185, 129, 0.2);">
-            <i class="fas fa-circle-notch fa-spin" style="color: #10b981; font-size: 1.1rem;"></i>
-            <span style="color: #10b981; font-weight: 600; font-size: 0.9rem;">Trabalhando nisso...</span>
-        </div>
     </div>
 
     <script>
@@ -58,10 +69,10 @@
             <div class="banner-content">
                 <div class="branding">
                     <img src="assets/logoverde.png" alt="Serranalog Florestal" class="brand-logo" onerror="this.style.display='none'">
-                    <h1 class="system-title">APLICATIVO DE MANUTENÇÃO</h1>
+                    <h1 class="system-title">APLICATIVO OPERACIONAL</h1>
                     <h2 class="company-name">SERRANALOG</h2>
                     <div class="divider"></div>
-                    <p class="system-subtitle">Gestão de Ordens de Serviço e Apontamento de Oficina em tempo real.</p>
+                    <p class="system-subtitle">Oficina, Comboio, EPIs, Baterias e Frotas Leves com sincronização offline.</p>
                 </div>
             </div>
         </div>
@@ -70,7 +81,7 @@
             <div class="panel-content">
                 <div id="section-login">
                     <h3>Acessar Conta</h3>
-                    <p class="instruction">Selecione sua base e informe suas credenciais.</p>
+                    <p class="instruction">Selecione sua base e informe suas credenciais do SGC.</p>
 
                     <form id="loginForm" onsubmit="realizarLogin(event)">
                         <div class="input-group">
@@ -85,7 +96,10 @@
                         </div>
                         <div class="input-group">
                             <i class="fas fa-lock"></i>
-                            <input type="password" id="loginPass" placeholder="Senha" required autocomplete="current-password">
+                            <input type="password" id="loginPass" class="pass-field" placeholder="Senha" required autocomplete="current-password">
+                            <button type="button" class="btn-toggle-pass" onclick="alternarVisibilidadeSenha('loginPass', this)" aria-label="Mostrar ou ocultar senha">
+                                <i class="fas fa-eye"></i>
+                            </button>
                         </div>
                         <div class="input-group" id="captchaContainer" style="display: none;">
                             <i class="fas fa-shield-alt"></i>
@@ -100,15 +114,21 @@
 
                 <div id="section-primeiro-acesso" style="display: none;">
                     <h3><i class="fas fa-shield-alt" style="color: #10b981;"></i> Primeiro Acesso</h3>
-                    <p class="instruction">Defina uma senha pessoal para proteger sua conta.</p>
+                    <p class="instruction">Defina uma senha pessoal forte (mín. 8 caracteres com letras e números).</p>
 
                     <div class="input-group">
                         <i class="fas fa-key"></i>
-                        <input type="password" id="newPass1" placeholder="Nova Senha (Mín. 5 caracteres)" required>
+                        <input type="password" id="newPass1" class="pass-field" placeholder="Nova Senha (Mín. 8 caract., letras e números)" required>
+                        <button type="button" class="btn-toggle-pass" onclick="alternarVisibilidadeSenha('newPass1', this)" aria-label="Mostrar ou ocultar senha">
+                            <i class="fas fa-eye"></i>
+                        </button>
                     </div>
                     <div class="input-group">
                         <i class="fas fa-check-circle"></i>
-                        <input type="password" id="newPass2" placeholder="Confirme a Nova Senha" required>
+                        <input type="password" id="newPass2" class="pass-field" placeholder="Confirme a Nova Senha" required>
+                        <button type="button" class="btn-toggle-pass" onclick="alternarVisibilidadeSenha('newPass2', this)" aria-label="Mostrar ou ocultar senha">
+                            <i class="fas fa-eye"></i>
+                        </button>
                     </div>
 
                     <button type="button" onclick="salvarNovaSenha()" id="btnSalvarSenha" class="btn-primary">
@@ -118,7 +138,7 @@
 
                 <div class="footer-text">
                     <p>&copy; 2026 SERRANALOG FLORESTAL</p>
-                    <button type="button" class="btn-check-update" onclick="if(typeof verificarAtualizacaoApp === 'function') verificarAtualizacaoApp(false); else if(typeof verificarAtualizacaoAPK === 'function') verificarAtualizacaoAPK(true);">
+                    <button type="button" class="btn-check-update" onclick="if(typeof verificarAtualizacaoApp === 'function') verificarAtualizacaoApp(false);">
                         <i class="fas fa-sync-alt"></i> Verificar atualizações do App
                     </button>
                 </div>
@@ -126,10 +146,10 @@
         </div>
     </div>
 
-    <!-- Scripts com defer para nunca travar a exibição do formulário sem internet -->
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11" defer></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
     <script src="core/js/database.js" defer></script>
+    <script src="core/js/audit_app.js" defer></script>
     <script src="core/js/apk_updater.js" defer></script>
     <script src="login.js" defer></script>
 </body>

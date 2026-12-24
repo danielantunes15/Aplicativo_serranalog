@@ -1,6 +1,6 @@
-// ==================== www/sw.js (CACHE OFFLINE COMPLETO — SERRANALOG APP) ====================
+// ==================== www/sw.js (CACHE OFFLINE COMPLETO — SERRANALOG APP v2.0.0) ====================
 
-const CACHE_NAME = 'serranalog-app-cache-v1.1.5';
+const CACHE_NAME = 'serranalog-app-cache-v2.0.0';
 
 const ASSETS_LOCAIS = [
     './',
@@ -20,15 +20,17 @@ const ASSETS_LOCAIS = [
     // Core JS
     './core/js/config_manutencao.js',
     './core/js/database.js',
+    './core/js/audit_app.js',
     './core/js/auth.js',
     './core/js/estado.js',
+    './core/js/home_hub.js',
     './core/js/menu.js',
     './core/js/exportacao.js',
     './core/js/app.js',
     './core/js/mobile_native.js',
     './core/js/apk_updater.js',
 
-    // Módulos
+    // Módulos Operacionais
     './modules/manutencao/servicos/servicos.html',
     './modules/manutencao/servicos/servicos.css',
     './modules/manutencao/servicos/servicos.js',
@@ -43,7 +45,6 @@ const ASSETS_LOCAIS = [
     './modules/gestao_frotas/frotas_leves/frotas_leves_app.js'
 ];
 
-// Instalação: pré-carrega todos os arquivos essenciais no cache offline
 self.addEventListener('install', (event) => {
     event.waitUntil(
         caches.open(CACHE_NAME).then((cache) => {
@@ -55,7 +56,6 @@ self.addEventListener('install', (event) => {
     self.skipWaiting();
 });
 
-// Ativação: remove caches de versões antigas
 self.addEventListener('activate', (event) => {
     event.waitUntil(
         caches.keys().then((keys) => {
@@ -69,25 +69,15 @@ self.addEventListener('activate', (event) => {
     self.clients.claim();
 });
 
-// Interceptação de requisições:
-// - Ignora chamadas de API (Supabase, version.json, métodos POST/PUT/PATCH/DELETE)
-// - Para arquivos do app: Cache-First com atualização em segundo plano (Stale-While-Revalidate)
 self.addEventListener('fetch', (event) => {
     const req = event.request;
-
     if (req.method !== 'GET') return;
 
     const url = new URL(req.url);
-
-    // Nunca faz cache de requisições ao Supabase ou verificação de versão
-    if (
-        url.hostname.includes('supabase.co') ||
-        url.pathname.endsWith('version.json')
-    ) {
+    if (url.hostname.includes('supabase.co') || url.pathname.endsWith('version.json')) {
         return;
     }
 
-    // Apenas arquivos do próprio app (mesma origem)
     if (url.origin === self.location.origin) {
         event.respondWith(
             caches.match(req, { ignoreSearch: true }).then((cachedResponse) => {

@@ -1,30 +1,31 @@
-// ==================== www/core/js/menu.js (MENU HAMBÚRGUER AUTO-INJETÁVEL — INDEPENDE DE CACHE DO INDEX.HTML) ====================
+// ==================== www/core/js/menu.js (APP MOBILE v2.0.0 — BOTTOM NAV + HUB + GAVETA) ====================
 
 window.MAPA_MENUS = [
     { id: 'servicos', label: 'Serviços', tituloTopo: 'Serviços (Oficina)', setor: 'Manutenção', icon: 'fas fa-toolbox' },
     { id: 'almoxarifado_entregas', label: 'Entregas / EPI', tituloTopo: 'Entrega de Materiais & EPIs', setor: 'Almoxarifado', icon: 'fas fa-hard-hat' },
     { id: 'comboio_abastecimento', label: 'Comboio', tituloTopo: 'Abastecimento Comboio', setor: 'Logística', icon: 'fas fa-gas-pump' },
     { id: 'campo_controle_baterias', label: 'Baterias', tituloTopo: 'Baterias — Campo & Gruas', setor: 'Campo', icon: 'fas fa-car-battery' },
-    { id: 'frota_leves', label: 'Checklist Frota Leve', tituloTopo: 'Frota Leve — Checklist', setor: 'Gestão de Frotas', icon: 'fas fa-car-side' }
+    { id: 'frota_leves', label: 'Frota Leve', tituloTopo: 'Checklist Frota Leve', setor: 'Gestão de Frotas', icon: 'fas fa-car-side' }
 ];
 
 const pageCache = {};
 
 const ROTAS = {
-    'servicos': 'modules/manutencao/servicos/servicos.html',
-    'almoxarifado_entregas': 'modules/almoxarifado/entregas_requisicoes/almoxarifado_entregas.html',
-    'comboio_abastecimento': 'modules/logistica/comboio_abastecimento/comboio_abastecimento.html',
-    'campo_controle_baterias': 'modules/campo/controle_baterias/controle_baterias.html',
-    'frota_leves': 'modules/gestao_frotas/frotas_leves/frotas_leves_app.html'
+    servicos: 'modules/manutencao/servicos/servicos.html',
+    almoxarifado_entregas: 'modules/almoxarifado/entregas_requisicoes/almoxarifado_entregas.html',
+    comboio_abastecimento: 'modules/logistica/comboio_abastecimento/comboio_abastecimento.html',
+    campo_controle_baterias: 'modules/campo/controle_baterias/controle_baterias.html',
+    frota_leves: 'modules/gestao_frotas/frotas_leves/frotas_leves_app.html'
 };
 
-const VERSAO_SISTEMA = "1.1.5-apk";
-const KEY_CACHE_PERMISSOES = "serranalog_permissoes_cache_v1";
+const VERSAO_SISTEMA = '2.0.0-apk';
+const KEY_CACHE_PERMISSOES = 'serranalog_permissoes_cache_v1';
+const KEY_ULTIMO_MODULO = 'serranalog_app_ultimo_modulo';
 
 let menusLiberadosAtuais = [];
-let paginaAtivaAtual = null;
+let paginaAtivaAtual = 'home';
 
-window.getIconSetor = function(setor) {
+window.getIconSetor = function (setor) {
     const icones = {
         'Manutenção': 'fas fa-tools',
         'Almoxarifado': 'fas fa-boxes',
@@ -32,381 +33,119 @@ window.getIconSetor = function(setor) {
         'Campo': 'fas fa-tractor',
         'Gestão de Frotas': 'fas fa-truck-moving',
         'SSMA': 'fas fa-hard-hat',
-        'RH': 'fas fa-users',
-        'Controladoria': 'fas fa-sitemap',
-        'Indicadores': 'fas fa-chart-line',
-        'Monitoramento': 'fas fa-desktop',
-        'Gerencial': 'fas fa-briefcase',
-        'Tecnologia': 'fas fa-microchip',
-        'Configurações': 'fas fa-cog'
+        'RH': 'fas fa-users'
     };
     return icones[setor] || 'fas fa-folder';
 };
 
-// ==================== AUTO-INJEÇÃO DO BOTÃO HAMBÚRGUER + GAVETA LATERAL ====================
-function garantirEstruturaMenuHamburguer() {
-    // 1. Injeta CSS do hambúrguer e da gaveta lateral
-    if (!document.getElementById('app-hamburger-drawer-css')) {
-        const style = document.createElement('style');
-        style.id = 'app-hamburger-drawer-css';
-        style.textContent = `
-            #bottom-nav, .mobile-bottom-nav {
-                display: none !important;
-            }
-            .main-content, #conteudo-principal {
-                padding-bottom: 18px !important;
-            }
-            .mobile-btn-hamburger {
-                width: 38px !important;
-                height: 38px !important;
-                border-radius: 10px !important;
-                background: rgba(99, 102, 241, 0.16) !important;
-                border: 1.5px solid rgba(99, 102, 241, 0.45) !important;
-                color: #f8fafc !important;
-                display: inline-flex !important;
-                align-items: center !important;
-                justify-content: center !important;
-                font-size: 1.15rem !important;
-                cursor: pointer !important;
-                flex-shrink: 0 !important;
-                margin-right: 2px !important;
-                transition: transform 0.12s ease, background 0.15s ease !important;
-            }
-            .mobile-btn-hamburger:active {
-                transform: scale(0.92) !important;
-                background: rgba(99, 102, 241, 0.32) !important;
-            }
-            .side-drawer-overlay {
-                position: fixed !important;
-                inset: 0 !important;
-                z-index: 15000 !important;
-                background: rgba(2, 6, 23, 0.74) !important;
-                backdrop-filter: blur(4px) !important;
-                -webkit-backdrop-filter: blur(4px) !important;
-                opacity: 0;
-                pointer-events: none;
-                transition: opacity 0.24s ease;
-            }
-            .side-drawer-overlay.open {
-                opacity: 1 !important;
-                pointer-events: auto !important;
-            }
-            .side-drawer-panel {
-                position: fixed !important;
-                top: 0 !important;
-                left: 0 !important;
-                bottom: 0 !important;
-                z-index: 15001 !important;
-                width: 84vw !important;
-                max-width: 320px !important;
-                background: linear-gradient(180deg, #0f172a 0%, #0b1220 100%) !important;
-                border-right: 1px solid rgba(148, 163, 184, 0.2) !important;
-                box-shadow: 12px 0 36px rgba(0, 0, 0, 0.6) !important;
-                display: flex !important;
-                flex-direction: column !important;
-                transform: translateX(-105%);
-                transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
-                padding-top: env(safe-area-inset-top, 0px);
-                padding-bottom: env(safe-area-inset-bottom, 0px);
-            }
-            .side-drawer-panel.open {
-                transform: translateX(0) !important;
-            }
-            .side-drawer-header {
-                display: flex !important;
-                align-items: center !important;
-                justify-content: space-between !important;
-                gap: 10px !important;
-                padding: 14px !important;
-                border-bottom: 1px solid rgba(148, 163, 184, 0.14) !important;
-                background: rgba(30, 41, 59, 0.6) !important;
-            }
-            .side-drawer-brand {
-                display: flex !important;
-                align-items: center !important;
-                gap: 10px !important;
-                min-width: 0 !important;
-            }
-            .side-drawer-brand img {
-                width: 34px !important;
-                height: 34px !important;
-                object-fit: contain !important;
-                flex-shrink: 0 !important;
-            }
-            .side-drawer-brand-text {
-                display: flex !important;
-                flex-direction: column !important;
-                min-width: 0 !important;
-            }
-            .side-drawer-brand-text strong {
-                color: #f8fafc !important;
-                font-size: 0.95rem !important;
-                font-weight: 800 !important;
-                white-space: nowrap !important;
-                overflow: hidden !important;
-                text-overflow: ellipsis !important;
-            }
-            .side-drawer-brand-text span {
-                color: #34d399 !important;
-                font-size: 0.72rem !important;
-                font-weight: 700 !important;
-            }
-            .side-drawer-close {
-                width: 34px !important;
-                height: 34px !important;
-                border-radius: 9px !important;
-                background: rgba(148, 163, 184, 0.12) !important;
-                border: 1px solid rgba(148, 163, 184, 0.22) !important;
-                color: #cbd5e1 !important;
-                font-size: 1.15rem !important;
-                display: flex !important;
-                align-items: center !important;
-                justify-content: center !important;
-                cursor: pointer !important;
-            }
-            .side-drawer-search {
-                display: flex !important;
-                align-items: center !important;
-                gap: 8px !important;
-                margin: 12px 12px 6px 12px !important;
-                padding: 0 11px !important;
-                height: 40px !important;
-                background: #1e293b !important;
-                border: 1px solid #334155 !important;
-                border-radius: 10px !important;
-            }
-            .side-drawer-search i { color: #94a3b8 !important; font-size: 0.88rem !important; }
-            .side-drawer-search input {
-                flex: 1 !important;
-                min-width: 0 !important;
-                background: transparent !important;
-                border: none !important;
-                color: #f8fafc !important;
-                font-size: 0.88rem !important;
-                outline: none !important;
-            }
-            .side-drawer-body {
-                flex: 1 !important;
-                overflow-y: auto !important;
-                padding: 8px 10px 14px 10px !important;
-            }
-            .drawer-sector-group { margin-bottom: 10px !important; }
-            .drawer-sector-header {
-                width: 100% !important;
-                display: flex !important;
-                align-items: center !important;
-                justify-content: space-between !important;
-                gap: 8px !important;
-                background: rgba(30, 41, 59, 0.6) !important;
-                border: 1px solid rgba(148, 163, 184, 0.14) !important;
-                border-radius: 10px !important;
-                padding: 9px 11px !important;
-                color: #cbd5e1 !important;
-                font-size: 0.78rem !important;
-                font-weight: 800 !important;
-                text-transform: uppercase !important;
-                letter-spacing: 0.04em !important;
-                cursor: pointer !important;
-            }
-            .drawer-sector-header-left {
-                display: flex !important;
-                align-items: center !important;
-                gap: 8px !important;
-            }
-            .drawer-sector-header-left i { color: #818cf8 !important; width: 16px !important; text-align: center !important; }
-            .drawer-sector-chevron { font-size: 0.72rem !important; color: #94a3b8 !important; transition: transform 0.2s ease !important; }
-            .drawer-sector-group.collapsed .drawer-sector-chevron { transform: rotate(-90deg) !important; }
-            .drawer-sector-items {
-                display: flex !important;
-                flex-direction: column !important;
-                gap: 4px !important;
-                padding: 6px 0 2px 6px !important;
-            }
-            .drawer-sector-group.collapsed .drawer-sector-items { display: none !important; }
-            .drawer-nav-item {
-                width: 100% !important;
-                display: flex !important;
-                align-items: center !important;
-                gap: 11px !important;
-                padding: 10px 12px !important;
-                border-radius: 10px !important;
-                background: transparent !important;
-                border: 1px solid transparent !important;
-                color: #cbd5e1 !important;
-                font-size: 0.9rem !important;
-                font-weight: 700 !important;
-                text-align: left !important;
-                cursor: pointer !important;
-            }
-            .drawer-nav-item i { width: 20px !important; text-align: center !important; font-size: 1rem !important; color: #94a3b8 !important; }
-            .drawer-nav-item.active {
-                background: rgba(99, 102, 241, 0.22) !important;
-                border-color: rgba(99, 102, 241, 0.55) !important;
-                color: #ffffff !important;
-            }
-            .drawer-nav-item.active i { color: #818cf8 !important; }
-            .side-drawer-footer {
-                padding: 10px 12px !important;
-                border-top: 1px solid rgba(148, 163, 184, 0.14) !important;
-                background: rgba(15, 23, 42, 0.95) !important;
-                display: grid !important;
-                grid-template-columns: 1fr 1fr !important;
-                gap: 8px !important;
-            }
-            .side-drawer-foot-btn {
-                display: flex !important;
-                align-items: center !important;
-                justify-content: center !important;
-                gap: 6px !important;
-                padding: 9px 10px !important;
-                border-radius: 9px !important;
-                background: #1e293b !important;
-                border: 1px solid #334155 !important;
-                color: #e2e8f0 !important;
-                font-size: 0.8rem !important;
-                font-weight: 700 !important;
-                cursor: pointer !important;
-            }
-            .side-drawer-foot-btn.danger {
-                background: rgba(239, 68, 68, 0.14) !important;
-                border-color: rgba(239, 68, 68, 0.4) !important;
-                color: #fca5a5 !important;
-            }
-        `;
-        document.head.appendChild(style);
-    }
-
-    // 2. Injeta o botão hambúrguer no canto superior esquerdo (ao lado da logo) se ainda não existir
-    if (!document.getElementById('btnHamburgerMenuApp')) {
-        const brand = document.querySelector('.mobile-header-brand');
-        if (brand) {
-            const btn = document.createElement('button');
-            btn.type = 'button';
-            btn.id = 'btnHamburgerMenuApp';
-            btn.className = 'mobile-btn-hamburger';
-            btn.title = 'Abrir Menu de Módulos';
-            btn.setAttribute('aria-label', 'Abrir Menu');
-            btn.innerHTML = '<i class="fas fa-bars"></i>';
-            btn.onclick = () => window.abrirDrawerMenuApp();
-            brand.insertBefore(btn, brand.firstChild);
-        }
-    }
-
-    // 3. Injeta a gaveta lateral esquerda se ainda não existir no DOM
-    if (!document.getElementById('appSideDrawer')) {
-        const oldModal = document.getElementById('modalMenuApp');
-        if (oldModal) oldModal.remove();
-
-        document.body.insertAdjacentHTML('beforeend', `
-            <div id="appSideDrawerOverlay" class="side-drawer-overlay" onclick="fecharDrawerMenuApp()"></div>
-            <aside id="appSideDrawer" class="side-drawer-panel" aria-label="Menu de Módulos">
-                <div class="side-drawer-header">
-                    <div class="side-drawer-brand">
-                        <img src="assets/logoverde.png" alt="Serranalog" onerror="this.src='assets/logo.png'">
-                        <div class="side-drawer-brand-text">
-                            <strong>Serranalog Florestal</strong>
-                            <span id="drawerFilialAtiva">Carregando...</span>
-                        </div>
-                    </div>
-                    <button type="button" class="side-drawer-close" onclick="fecharDrawerMenuApp()" aria-label="Fechar Menu">
-                        <i class="fas fa-times"></i>
-                    </button>
-                </div>
-                <div class="side-drawer-search">
-                    <i class="fas fa-search"></i>
-                    <input type="text" id="inputBuscaMenuApp" placeholder="Buscar módulo ou setor..." oninput="filtrarDrawerMenuApp()" autocomplete="off">
-                </div>
-                <div id="listaSetoresMenuApp" class="side-drawer-body"></div>
-                <div class="side-drawer-footer">
-                    <button type="button" class="side-drawer-foot-btn" onclick="fecharDrawerMenuApp(); abrirPainelPerfilApp();">
-                        <i class="fas fa-user-circle" style="color:#34d399;"></i> Perfil / App
-                    </button>
-                    <button type="button" class="side-drawer-foot-btn danger" onclick="fecharDrawerMenuApp(); fazerLogout();">
-                        <i class="fas fa-sign-out-alt"></i> Sair
-                    </button>
-                </div>
-            </aside>
-        `);
-    }
-}
-
 function lerPermissoesCacheLocal() {
     try {
-        return JSON.parse(localStorage.getItem(KEY_CACHE_PERMISSOES) || '{}');
-    } catch (e) {
+        const raw = localStorage.getItem(KEY_CACHE_PERMISSOES);
+        if (!raw) return {};
+        const parsed = JSON.parse(raw);
+        return (parsed && typeof parsed === 'object') ? parsed : {};
+    } catch (_) {
         return {};
     }
 }
 
 function htmlSkeletonModulo() {
     return `
-        <div class="app-skeleton-wrap">
-            <div class="app-skeleton-box" style="height:58px;"></div>
-            <div class="app-skeleton-row">
-                <div class="app-skeleton-box" style="height:64px;"></div>
-                <div class="app-skeleton-box" style="height:64px;"></div>
-                <div class="app-skeleton-box" style="height:64px;"></div>
-            </div>
-            <div class="app-skeleton-box" style="height:44px;"></div>
-            <div class="app-skeleton-box" style="height:120px;"></div>
-            <div class="app-skeleton-box" style="height:120px;"></div>
+        <div class="mobile-skeleton-wrap">
+            <div class="mobile-skeleton-card lg"></div>
+            <div class="mobile-skeleton-card"></div>
+            <div class="mobile-skeleton-card"></div>
         </div>
     `;
 }
 
-function normalizarBuscaMenu(txt) {
-    return String(txt || '')
-        .normalize('NFD')
-        .replace(/[\u0300-\u036f]/g, '')
-        .toLowerCase()
-        .trim();
+function obterModuloRapidoBottomNav() {
+    if (menusLiberadosAtuais.length === 0) return null;
+    const ultimo = localStorage.getItem(KEY_ULTIMO_MODULO);
+    if (ultimo) {
+        const encontrado = menusLiberadosAtuais.find(m => m.id === ultimo);
+        if (encontrado) return encontrado;
+    }
+    return menusLiberadosAtuais[0];
 }
 
-window.toggleSetorDrawerApp = function(btn) {
-    const group = btn.closest('.drawer-sector-group');
+function renderizarBottomNavApp() {
+    const nav = document.getElementById('bottom-nav');
+    if (!nav) return;
+
+    const modRapido = obterModuloRapidoBottomNav();
+    const labelMod = modRapido ? modRapido.label : 'Módulos';
+    const iconMod = modRapido ? modRapido.icon : 'fas fa-th-large';
+    const alvoMod = modRapido ? modRapido.id : 'home';
+    const modAtivo = paginaAtivaAtual !== 'home' && menusLiberadosAtuais.some(m => m.id === paginaAtivaAtual);
+
+    nav.innerHTML = `
+        <button type="button" class="bottom-nav-btn ${paginaAtivaAtual === 'home' ? 'active' : ''}" onclick="navegarPara('home', this)">
+            <i class="fas fa-home"></i>
+            <span>Início</span>
+        </button>
+        <button type="button" class="bottom-nav-btn ${modAtivo ? 'active' : ''}" onclick="navegarPara('${alvoMod}', this)">
+            <i class="${iconMod}"></i>
+            <span>${labelMod}</span>
+        </button>
+        <button type="button" class="bottom-nav-btn" onclick="abrirCentralSyncApp()">
+            <i class="fas fa-cloud-upload-alt"></i>
+            <span>Sync</span>
+            <span id="badgeBottomNavSync" class="bottom-nav-badge" style="display:none;">0</span>
+        </button>
+        <button type="button" class="bottom-nav-btn" onclick="abrirDrawerMenuApp()">
+            <i class="fas fa-bars"></i>
+            <span>Menu</span>
+        </button>
+    `;
+
+    if (typeof window.atualizarBadgeSyncGlobal === 'function') {
+        window.atualizarBadgeSyncGlobal();
+    }
+}
+
+window.toggleSetorDrawerApp = function (btn) {
+    const group = btn ? btn.closest('.drawer-sector-group') : null;
     if (group) group.classList.toggle('collapsed');
 };
 
 function renderizarConteudoDrawerMenu(termoBusca = '') {
-    garantirEstruturaMenuHamburguer();
     const container = document.getElementById('listaSetoresMenuApp');
     if (!container) return;
 
-    const elFilial = document.getElementById('drawerFilialAtiva');
-    if (elFilial) {
-        const filialNome = (typeof currentUser !== 'undefined' && currentUser && currentUser.filiais && currentUser.filiais.nome)
-            ? currentUser.filiais.nome
-            : 'Visão Corporativa';
-        elFilial.textContent = filialNome;
-    }
-
-    const termo = normalizarBuscaMenu(termoBusca);
+    const termo = String(termoBusca || '').trim().toLowerCase();
     const filtrados = menusLiberadosAtuais.filter(m => {
         if (!termo) return true;
         return (
-            normalizarBuscaMenu(m.label).includes(termo) ||
-            normalizarBuscaMenu(m.tituloTopo).includes(termo) ||
-            normalizarBuscaMenu(m.setor).includes(termo)
+            String(m.label || '').toLowerCase().includes(termo) ||
+            String(m.tituloTopo || '').toLowerCase().includes(termo) ||
+            String(m.setor || '').toLowerCase().includes(termo)
         );
     });
 
+    const homeItem = !termo ? `
+        <button type="button" class="drawer-nav-item ${paginaAtivaAtual === 'home' ? 'active' : ''}" onclick="selecionarModuloDoDrawer('home')" style="margin-bottom: 8px;">
+            <i class="fas fa-home"></i>
+            <span>Início (Hub de Campo)</span>
+        </button>` : '';
+
     if (filtrados.length === 0) {
-        container.innerHTML = `
-            <div style="text-align:center; color:#64748b; padding:28px 12px; font-size:0.86rem;">
-                Nenhum módulo encontrado para "${termoBusca}".
-            </div>
-        `;
+        container.innerHTML = homeItem + `
+            <div style="text-align:center; padding:24px 12px; color:#94a3b8; font-size:0.85rem;">
+                <i class="fas fa-search" style="font-size:1.3rem; margin-bottom:8px; display:block; opacity:0.5;"></i>
+                Nenhum módulo encontrado.
+            </div>`;
         return;
     }
 
-    const grupos = {};
-    filtrados.forEach(menu => {
-        const setor = menu.setor || 'Geral';
-        if (!grupos[setor]) grupos[setor] = [];
-        grupos[setor].push(menu);
+    const porSetor = {};
+    filtrados.forEach(m => {
+        const setor = m.setor || 'Operacional';
+        if (!porSetor[setor]) porSetor[setor] = [];
+        porSetor[setor].push(m);
     });
 
-    container.innerHTML = Object.entries(grupos).map(([setor, itens]) => `
+    container.innerHTML = homeItem + Object.keys(porSetor).map(setor => `
         <div class="drawer-sector-group">
             <button type="button" class="drawer-sector-header" onclick="toggleSetorDrawerApp(this)">
                 <span class="drawer-sector-header-left">
@@ -416,7 +155,7 @@ function renderizarConteudoDrawerMenu(termoBusca = '') {
                 <i class="fas fa-chevron-down drawer-sector-chevron"></i>
             </button>
             <div class="drawer-sector-items">
-                ${itens.map(m => `
+                ${porSetor[setor].map(m => `
                     <button type="button" class="drawer-nav-item ${paginaAtivaAtual === m.id ? 'active' : ''}" onclick="selecionarModuloDoDrawer('${m.id}')">
                         <i class="${m.icon}"></i>
                         <span>${m.label}</span>
@@ -427,47 +166,35 @@ function renderizarConteudoDrawerMenu(termoBusca = '') {
     `).join('');
 }
 
-window.abrirDrawerMenuApp = function() {
-    garantirEstruturaMenuHamburguer();
+window.abrirDrawerMenuApp = function () {
     if (typeof window.appVibrate === 'function') window.appVibrate(15);
     const inp = document.getElementById('inputBuscaMenuApp');
     if (inp) inp.value = '';
     renderizarConteudoDrawerMenu('');
 
-    const drawer = document.getElementById('appSideDrawer');
-    const overlay = document.getElementById('appSideDrawerOverlay');
-    if (overlay) overlay.classList.add('open');
-    if (drawer) drawer.classList.add('open');
+    document.getElementById('appSideDrawer')?.classList.add('open');
+    document.getElementById('appSideDrawerOverlay')?.classList.add('open');
 };
 
-window.fecharDrawerMenuApp = function() {
-    const drawer = document.getElementById('appSideDrawer');
-    const overlay = document.getElementById('appSideDrawerOverlay');
-    if (drawer) drawer.classList.remove('open');
-    if (overlay) overlay.classList.remove('open');
+window.fecharDrawerMenuApp = function () {
+    document.getElementById('appSideDrawer')?.classList.remove('open');
+    document.getElementById('appSideDrawerOverlay')?.classList.remove('open');
 };
 
-window.filtrarDrawerMenuApp = function() {
+window.filtrarDrawerMenuApp = function () {
     const inp = document.getElementById('inputBuscaMenuApp');
     renderizarConteudoDrawerMenu(inp ? inp.value : '');
 };
 
-window.selecionarModuloDoDrawer = function(pagina) {
+window.selecionarModuloDoDrawer = function (pagina) {
     window.fecharDrawerMenuApp();
     window.navegarPara(pagina, null);
 };
 
 function aplicarPermissoesNaInterface(permissoesAtuais, navegarPrimeiro = true) {
-    garantirEstruturaMenuHamburguer();
-    const bottomNav = document.getElementById('bottom-nav');
-    if (bottomNav) {
-        bottomNav.style.display = 'none';
-        bottomNav.innerHTML = '';
-    }
-
-    const userRole = (typeof currentUser !== 'undefined' && currentUser && currentUser.role) ? currentUser.role : 'Operacional';
-    const userKey = (typeof currentUser !== 'undefined' && currentUser) ? 'user_' + currentUser.id : '';
-    const cargoKey = (typeof currentUser !== 'undefined' && currentUser && currentUser.cargo_id) ? currentUser.cargo_id.toString() : null;
+    const userRole = (window.currentUser && window.currentUser.role) ? window.currentUser.role : 'Operacional';
+    const userKey = window.currentUser ? 'user_' + window.currentUser.id : '';
+    const cargoKey = (window.currentUser && window.currentUser.cargo_id) ? String(window.currentUser.cargo_id) : null;
 
     let meusMenus = [];
     if (cargoKey && permissoesAtuais[cargoKey]) {
@@ -480,43 +207,40 @@ function aplicarPermissoesNaInterface(permissoesAtuais, navegarPrimeiro = true) 
         meusMenus = permissoesAtuais[userKey];
     }
 
-    const isGlobalAdmin = (
-        typeof currentUser !== 'undefined' && currentUser && (
-            currentUser.role === 'SuperAdmin' ||
-            currentUser.filial_id === null ||
-            currentUser.is_global_session === true
-        )
-    );
+    const isGlobalAdmin = !!(window.currentUser && (
+        window.currentUser.role === 'SuperAdmin' ||
+        window.currentUser.filial_id === null ||
+        window.currentUser.is_global_session === true
+    ));
     const isAdmin = isGlobalAdmin || userRole === 'Admin';
 
-    const menusLiberados = window.MAPA_MENUS.filter(menu => isAdmin || meusMenus.includes(menu.id));
+    const menusLiberados = window.MAPA_MENUS.filter(menu => isAdmin || (Array.isArray(meusMenus) && meusMenus.includes(menu.id)));
     menusLiberadosAtuais = menusLiberados;
 
     if (menusLiberados.length === 0) {
         const mainContent = document.getElementById('conteudo-principal');
         if (mainContent) {
             mainContent.innerHTML = `
-                <div style="display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 65vh; text-align: center; padding: 24px;">
-                    <i class="fas fa-lock" style="font-size: 3rem; color: #f59e0b; margin-bottom: 16px;"></i>
-                    <h2 style="color: #f8fafc; font-size: 1.35rem; font-weight: 800; margin-bottom: 8px;">Sem permissão de acesso</h2>
-                    <p style="color: #94a3b8; max-width: 360px; line-height: 1.5;">
-                        Seu usuário não possui liberação para os módulos deste aplicativo. Solicite acesso ao administrador.
+                <div style="display:flex; flex-direction:column; align-items:center; justify-content:center; min-height:65vh; text-align:center; padding:24px;">
+                    <i class="fas fa-lock" style="font-size:3rem; color:#f59e0b; margin-bottom:16px;"></i>
+                    <h2 style="color:#f8fafc; font-size:1.3rem; font-weight:800; margin-bottom:8px;">Sem permissão de acesso</h2>
+                    <p style="color:#94a3b8; max-width:340px; line-height:1.5; font-size:0.9rem;">
+                        Seu usuário não possui liberação para os módulos operacionais deste aplicativo. Solicite acesso ao administrador.
                     </p>
-                </div>
-            `;
+                </div>`;
         }
         return;
     }
 
     renderizarConteudoDrawerMenu('');
+    renderizarBottomNavApp();
 
     if (navegarPrimeiro) {
-        window.navegarPara(menusLiberados[0].id, null);
+        window.navegarPara('home', null);
     }
 }
 
-window.renderizarMenu = async function() {
-    garantirEstruturaMenuHamburguer();
+window.renderizarMenu = async function () {
     const permissoesLocais = lerPermissoesCacheLocal();
     const temCache = Object.keys(permissoesLocais).length > 0;
 
@@ -539,33 +263,59 @@ window.renderizarMenu = async function() {
                     aplicarPermissoesNaInterface(permissoesRemotas, false);
                 }
             }
-        } catch (e) {
-            if (!temCache) {
-                aplicarPermissoesNaInterface(permissoesLocais, true);
-            }
+        } catch (_) {
+            if (!temCache) aplicarPermissoesNaInterface(permissoesLocais, true);
         }
     }
 };
 
-window.navegarPara = async function(pagina, elementoClicado) {
-    if (!ROTAS[pagina]) return;
-    garantirEstruturaMenuHamburguer();
+window.abrirAcaoRapidaApp = async function (pagina, fnAcao) {
+    if (typeof window.appVibrate === 'function') window.appVibrate(18);
+    await window.navegarPara(pagina, null);
+    if (fnAcao && typeof window[fnAcao] === 'function') {
+        setTimeout(() => {
+            try { window[fnAcao](); } catch (e) { console.warn('[AcaoRapida]', e); }
+        }, 260);
+    }
+};
 
+window.navegarPara = async function (pagina, elementoClicado) {
     if (elementoClicado && typeof window.appVibrate === 'function') {
         window.appVibrate(15);
     }
 
-    paginaAtivaAtual = pagina;
-    window.__paginaAtualApp = pagina;
-
-    const menuInfo = window.MAPA_MENUS.find(m => m.id === pagina);
+    const mainContent = document.getElementById('conteudo-principal');
     const tituloEl = document.getElementById('appHeaderTitle');
-    if (tituloEl && menuInfo) {
-        tituloEl.innerText = menuInfo.tituloTopo || menuInfo.label;
+    const btnVoltar = document.getElementById('btnVoltarHomeHeader');
+    const logoHeader = document.getElementById('appHeaderLogoImg');
+    if (!mainContent) return;
+
+    if (pagina === 'home') {
+        paginaAtivaAtual = 'home';
+        window.__paginaAtualApp = 'home';
+        if (tituloEl) tituloEl.innerText = 'Serranalog';
+        if (btnVoltar) btnVoltar.style.display = 'none';
+        if (logoHeader) logoHeader.style.display = 'block';
+        renderizarBottomNavApp();
+        if (typeof window.renderizarHomeHubApp === 'function') {
+            await window.renderizarHomeHubApp(menusLiberadosAtuais);
+        }
+        mainContent.scrollTop = 0;
+        return;
     }
 
-    const mainContent = document.getElementById('conteudo-principal');
-    if (!mainContent) return;
+    if (!ROTAS[pagina]) return;
+
+    paginaAtivaAtual = pagina;
+    window.__paginaAtualApp = pagina;
+    try { localStorage.setItem(KEY_ULTIMO_MODULO, pagina); } catch (_) {}
+
+    const menuInfo = window.MAPA_MENUS.find(m => m.id === pagina);
+    if (tituloEl && menuInfo) tituloEl.innerText = menuInfo.tituloTopo || menuInfo.label;
+    if (btnVoltar) btnVoltar.style.display = 'inline-flex';
+    if (logoHeader) logoHeader.style.display = 'none';
+
+    renderizarBottomNavApp();
 
     try {
         if (!pageCache[pagina]) {
@@ -594,13 +344,12 @@ window.navegarPara = async function(pagina, elementoClicado) {
             window.atualizarBadgeSyncGlobal();
         }
     } catch (error) {
-        console.error('Erro ao carregar página:', error);
+        console.error('Erro ao carregar módulo:', error);
         mainContent.innerHTML = `
-            <div style="padding: 24px; text-align: center; color: #f87171;">
-                <i class="fas fa-exclamation-triangle fa-2x" style="margin-bottom: 10px;"></i>
-                <h3 style="margin: 0 0 8px 0;">Erro ao carregar módulo</h3>
-                <p style="color: #94a3b8; font-size: 0.9rem;">${error.message}</p>
-            </div>
-        `;
+            <div style="padding:28px; text-align:center; color:#f87171;">
+                <i class="fas fa-exclamation-triangle fa-2x" style="margin-bottom:10px;"></i>
+                <h3 style="margin:0 0 8px 0;">Erro ao carregar módulo</h3>
+                <p style="color:#94a3b8; font-size:0.88rem;">${error.message}</p>
+            </div>`;
     }
 };

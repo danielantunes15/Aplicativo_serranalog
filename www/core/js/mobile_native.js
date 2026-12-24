@@ -1,22 +1,22 @@
-// ==================== core/js/mobile_native.js (EXPERIÊNCIA NATIVA ANDROID + SYNC UNIFICADA + PERFIL) ====================
+// ==================== core/js/mobile_native.js (EXPERIÊNCIA NATIVA ANDROID + SYNC 4 FILAS + PERFIL) ====================
 (function () {
     const KEY_FILA_EPI = 'serranalog_epi_offline_fila_v1';
     const KEY_FILA_COMBOIO = 'sgc_comboio_fila_offline_v1';
+    const KEY_FILA_BATERIAS = 'serranalog_app_baterias_fila_offline_v1';
+    const IDB_FL_NAME = 'serranalog_app_frotas_leves_db';
+    const IDB_FL_STORE = 'fila_offline';
 
     let ultimoToqueVoltar = 0;
     let timerExitToast = null;
+    let ultimoResumoSync = { epi: 0, comboio: 0, baterias: 0, frotasLeves: 0, total: 0 };
 
-    // ==================== VIBRAÇÃO TÁTIL (HAPTICS) ====================
-    window.appVibrate = function (pattern = 20) {
+    window.appVibrate = function (pattern = 18) {
         try {
-            if (navigator && typeof navigator.vibrate === 'function') {
-                navigator.vibrate(pattern);
-            }
+            if (navigator && typeof navigator.vibrate === 'function') navigator.vibrate(pattern);
         } catch (_) {}
     };
 
-    // ==================== LEITURA DAS FILAS OFFLINE ====================
-    function contarFilaLocal(chave) {
+    function contarFilaLocalStorage(chave) {
         try {
             const arr = JSON.parse(localStorage.getItem(chave) || '[]');
             return Array.isArray(arr) ? arr.length : 0;
@@ -25,104 +25,168 @@
         }
     }
 
-    window.atualizarBadgeSyncGlobal = function () {
-        const qtdEpi = contarFilaLocal(KEY_FILA_EPI);
-        const qtdComboio = contarFilaLocal(KEY_FILA_COMBOIO);
-        const total = qtdEpi + qtdComboio;
+    function contarFilaIndexedDBFrotasLeves() {
+        return new Promise((resolve) => {
+            if (!('indexedDB' in window)) return resolve(0);
+            try {
+                const req = indexedDB.open(IDB_FL_NAME, 1);
+                req.onupgradeneeded = (e) => {
+                    const db = e.target.result;
+                    if (!db.objectStoreNames.contains(IDB_FL_STORE)) {
+                        db.createObjectStore(IDB_FL_STORE, { keyPath: 'local_id' });
+                    }
+                };
+                req.onsuccess = (e) => {
+                    const db = e.target.result;
+                    if (!db.objectStoreNames.contains(IDB_FL_STORE)) {
+                        db.close();
+                        return resolve(0);
+                    }
+                    try {
+                        const tx = db.transaction(IDB_FL_STORE, 'readonly');
+                        const countReq = tx.objectStore(IDB_FL_STORE).count();
+                        countReq.onsuccess = () => { db.close(); resolve(Number(countReq.result || 0)); };
+                        countReq.onerror = () => { db.close(); resolve(0); };
+                    } catch (_) {
+                        db.close();
+                        resolve(0);
+                    }
+                };
+                req.onerror = () => resolve(0);
+            } catch (_) {
+                resolve(0);
+            }
+        });
+    }
 
-        const btn = document.getElementById('btnCentralSyncHeader');
-        const badge = document.getElementById('badgeSyncTotalHeader');
-        if (btn) btn.classList.toggle('has-pending', total > 0);
-        if (badge) {
-            badge.textContent = String(total);
-            badge.style.display = total > 0 ? 'flex' : 'none';
-        }
-
-        const elEpi = document.getElementById('syncQtdEpi');
-        const elCmb = document.getElementById('syncQtdComboio');
-        const elRede = document.getElementById('syncStatusRede');
-        if (elEpi) elEpi.textContent = String(qtdEpi);
-        if (elCmb) elCmb.textContent = String(qtdComboio);
-        if (elRede) {
-            elRede.textContent = navigator.onLine ? 'Online' : 'Offline (Sem Internet)';
-            elRede.style.color = navigator.onLine ? '#34d399' : '#f87171';
-        }
+    window.obterResumoFilasOfflineApp = async function () {
+        const epi = contarFilaLocalStorage(KEY_FILA_EPI);
+        const comboio = contarFilaLocalStorage(KEY_FILA_COMBOIO);
+        const baterias = contarFilaLocalStorage(KEY_FILA_BATERIAS);
+        const frotasLeves = await contarFilaIndexedDBFrotasLeves();
+        const total = epi + comboio + baterias + frotasLeves;
+        ultimoResumoSync = { epi, comboio, baterias, frotasLeves, total };
+        return ultimoResumoSync;
     };
 
-    // ==================== BANNER OFFLINE GLOBAL ====================
+    window.atualizarBadgeSyncGlobal = async function () {
+        const r = await window.obterResumoFilasOfflineApp();
+
+        const btnHeader = document.getElementById('btnCentralSyncHeader');
+        const badgeHeader = document.getElementById('badgeSyncTotalHeader');
+        if (btnHeader) btnHeader.classList.toggle('has-pending', r.total > 0);
+        if (badgeHeader) {
+            badgeHeader.textContent = r.total > 99 ? '99+' : String(r.total);
+            badgeHeader.style.display = r.total > 0 ? 'flex' : 'none';
+        }
+
+        const badgeNav = document.getElementById('badgeBottomNavSync');
+        if (badgeNav) {
+            badgeNav.textContent = r.total > 99 ? '99+' : String(r.total);
+            badgeNav.style.display = r.total > 0 ? 'flex' : 'none';
+        }
+
+        const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = String(v); };
+        setTxt('syncQtdEpi', r.epi);
+        setTxt('syncQtdComboio', r.comboio);
+        setTxt('syncQtdBaterias', r.baterias);
+        setTxt('syncQtdFrotasLeves', r.frotasLeves);
+
+        const elRede = document.getElementById('syncStatusRede');
+        if (elRede) {
+            elRede.textContent = navigator.onLine ? 'Online' : 'Offline (Sem Sinal)';
+            elRede.style.color = navigator.onLine ? '#34d399' : '#f87171';
+        }
+
+        if (window.__paginaAtualApp === 'home' && typeof window.atualizarCardsSyncHub === 'function') {
+            window.atualizarCardsSyncHub(r);
+        }
+
+        return r;
+    };
+
     function atualizarBannerOffline() {
         const banner = document.getElementById('offlineBanner');
-        if (banner) {
-            banner.style.display = navigator.onLine ? 'none' : 'flex';
+        if (banner) banner.style.display = navigator.onLine ? 'none' : 'flex';
+
+        const dotRede = document.getElementById('appHeaderNetDot');
+        if (dotRede) {
+            dotRede.classList.toggle('online', navigator.onLine);
+            dotRede.title = navigator.onLine ? 'Online' : 'Offline';
         }
         window.atualizarBadgeSyncGlobal();
     }
 
-    // ==================== SHEETS NATIVOS ====================
     window.fecharSheetNativo = function (id) {
         const el = document.getElementById(id);
         if (el) el.style.display = 'none';
     };
 
-    window.abrirCentralSyncApp = function () {
+    window.abrirCentralSyncApp = async function () {
         window.appVibrate(15);
-        window.atualizarBadgeSyncGlobal();
+        await window.atualizarBadgeSyncGlobal();
         const modal = document.getElementById('modalCentralSyncApp');
         if (modal) modal.style.display = 'flex';
     };
 
-    window.sincronizarTudoApp = async function () {
-        window.appVibrate(25);
+    window.sincronizarTudoApp = async function (silencioso = false) {
+        if (!silencioso) window.appVibrate(22);
         if (!navigator.onLine) {
-            if (window.Swal) {
-                window.Swal.fire({
-                    icon: 'warning',
-                    title: 'Sem Internet',
-                    text: 'Aguarde o sinal voltar para enviar os registros pendentes.',
-                    background: '#1e293b',
-                    color: '#f8fafc'
-                });
+            if (!silencioso && typeof window.mostrarToast === 'function') {
+                window.mostrarToast('Sem internet. Aguarde o sinal voltar para enviar os registros.', 'warning');
             }
             return;
         }
 
-        const qtdEpi = contarFilaLocal(KEY_FILA_EPI);
-        const qtdComboio = contarFilaLocal(KEY_FILA_COMBOIO);
-        if (qtdEpi === 0 && qtdComboio === 0) {
-            window.fecharSheetNativo('modalCentralSyncApp');
-            if (window.Swal) {
-                window.Swal.fire({
-                    icon: 'success',
-                    title: 'Tudo em dia!',
-                    text: 'Não há nenhum lançamento offline pendente de envio.',
-                    timer: 1800,
-                    showConfirmButton: false,
-                    background: '#1e293b',
-                    color: '#f8fafc'
-                });
+        const r = await window.obterResumoFilasOfflineApp();
+        if (r.total === 0) {
+            if (!silencioso) {
+                window.fecharSheetNativo('modalCentralSyncApp');
+                if (typeof window.mostrarToast === 'function') {
+                    window.mostrarToast('Tudo em dia! Nenhum lançamento offline pendente.', 'success');
+                }
             }
             return;
         }
 
         const btn = document.getElementById('btnSincronizarTudoApp');
-        if (btn) {
+        if (btn && !silencioso) {
             btn.disabled = true;
-            btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Sincronizando...';
+            btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Sincronizando 4 filas...';
         }
 
         try {
-            if (qtdComboio > 0 && typeof window.sincronizarFilaOfflineComboio === 'function') {
+            if (r.comboio > 0 && typeof window.sincronizarFilaOfflineComboio === 'function') {
                 await window.sincronizarFilaOfflineComboio(true);
             }
-            if (qtdEpi > 0 && typeof window.sincronizarEntregasOffline === 'function') {
+            if (r.epi > 0 && typeof window.sincronizarEntregasOffline === 'function') {
                 await window.sincronizarEntregasOffline();
             }
+            if (r.baterias > 0 && typeof window.sincronizarBateriasOffline === 'function') {
+                await window.sincronizarBateriasOffline(false);
+            }
+            if (r.frotasLeves > 0 && typeof window.sincronizarTudoOfflineFLApp === 'function') {
+                await window.sincronizarTudoOfflineFLApp(true);
+            }
 
-            window.appVibrate([30, 50, 30]);
-            window.atualizarBadgeSyncGlobal();
-            window.fecharSheetNativo('modalCentralSyncApp');
+            const pos = await window.atualizarBadgeSyncGlobal();
+            if (!silencioso) {
+                window.appVibrate([25, 45, 25]);
+                window.fecharSheetNativo('modalCentralSyncApp');
+                if (typeof window.mostrarToast === 'function') {
+                    window.mostrarToast(
+                        pos.total === 0
+                            ? 'Todos os lançamentos offline foram sincronizados!'
+                            : `Sincronização concluída (${pos.total} pendente(s) restante(s)).`,
+                        pos.total === 0 ? 'success' : 'warning'
+                    );
+                }
+            }
         } catch (e) {
             console.error('[MobileNative] Erro na sincronização global:', e);
+            if (!silencioso && typeof window.mostrarToast === 'function') {
+                window.mostrarToast('Alguns itens não puderam ser enviados agora. Tente novamente.', 'error');
+            }
         } finally {
             if (btn) {
                 btn.disabled = false;
@@ -131,25 +195,28 @@
         }
     };
 
-    // ==================== PERFIL & SOBRE O APP ====================
     window.abrirPainelPerfilApp = async function () {
         window.appVibrate(15);
-        const sessao = (typeof window.currentUser !== 'undefined' && window.currentUser) ? window.currentUser : null;
+        const sessao = window.currentUser || null;
+        const r = await window.obterResumoFilasOfflineApp();
 
+        const elAvatar = document.getElementById('perfilAppAvatarInitial');
+        const elNome = document.getElementById('perfilAppNomeCompleto');
         const elUser = document.getElementById('perfilAppUser');
         const elRole = document.getElementById('perfilAppRole');
-        const elFilial = document.getElementById('perfilAppFilial');
         const elVersao = document.getElementById('perfilAppVersao');
         const elPend = document.getElementById('perfilAppPendencias');
 
-        if (elUser) elUser.textContent = sessao ? (sessao.username || sessao.nome || 'Usuário') : '---';
-        if (elRole) elRole.textContent = sessao ? (sessao.role || 'Operacional') : '---';
-        if (elFilial) elFilial.textContent = sessao && sessao.filiais ? (sessao.filiais.nome || 'Base Geral') : 'Base Geral';
+        if (elAvatar && typeof window.obterIniciaisUsuarioApp === 'function') {
+            elAvatar.textContent = window.obterIniciaisUsuarioApp(sessao);
+        }
+        if (elNome) elNome.textContent = sessao ? (sessao.nome_completo || sessao.username || 'Usuário') : '---';
+        if (elUser) elUser.textContent = sessao ? `@${sessao.username || ''}` : '---';
+        if (elRole) elRole.textContent = sessao ? (sessao.cargo_nome || sessao.role || 'Operacional') : '---';
 
-        const totalPend = contarFilaLocal(KEY_FILA_EPI) + contarFilaLocal(KEY_FILA_COMBOIO);
         if (elPend) {
-            elPend.textContent = totalPend > 0 ? `${totalPend} pendente(s)` : 'Nenhuma';
-            elPend.style.color = totalPend > 0 ? '#fbbf24' : '#34d399';
+            elPend.textContent = r.total > 0 ? `${r.total} pendente(s)` : 'Tudo sincronizado';
+            elPend.style.color = r.total > 0 ? '#fbbf24' : '#34d399';
         }
 
         if (elVersao) {
@@ -158,9 +225,9 @@
                 const resp = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
                 if (resp.ok) {
                     const data = await resp.json();
-                    elVersao.textContent = 'v' + (data.version || '1.0.0');
+                    elVersao.textContent = 'v' + (data.version || '2.0.0');
                 } else {
-                    elVersao.textContent = 'Local';
+                    elVersao.textContent = 'v2.0.0';
                 }
             } catch (_) {
                 elVersao.textContent = 'Offline';
@@ -176,30 +243,31 @@
         if (window.Swal) {
             const conf = await window.Swal.fire({
                 title: 'Limpar Cache do App?',
-                text: 'Isso recarrega os arquivos temporários para resolver lentidão. Seus lançamentos offline pendentes e seu login NÃO serão apagados.',
+                text: 'Recarrega arquivos temporários para melhorar desempenho. Seu login e TODOS os lançamentos offline (EPI, Comboio, Baterias e Frota Leve) serão preservados.',
                 icon: 'question',
                 showCancelButton: true,
-                confirmButtonColor: '#3b82f6',
-                cancelButtonColor: '#475569',
-                confirmButtonText: 'Sim, limpar',
-                cancelButtonText: 'Cancelar',
-                background: '#1e293b',
-                color: '#f8fafc'
+                confirmButtonColor: '#3b82f6', cancelButtonColor: '#475569',
+                confirmButtonText: 'Sim, limpar', cancelButtonText: 'Cancelar',
+                background: '#1e293b', color: '#f8fafc'
             });
             if (!conf.isConfirmed) return;
         }
 
         try {
-            // Preserva chaves críticas (sessão + filas offline pendentes)
             const chavesProtegidas = new Set([
                 'ccol_user_session',
                 'ccol_ultima_filial',
+                'ccol_filiais_cache_v1',
+                'serranalog_filiais_cache_v1',
+                'serranalog_permissoes_cache_v1',
+                'serranalog_app_ultimo_modulo',
                 KEY_FILA_EPI,
-                KEY_FILA_COMBOIO
+                KEY_FILA_COMBOIO,
+                KEY_FILA_BATERIAS
             ]);
 
             Object.keys(localStorage).forEach(k => {
-                if (!chavesProtegidas.has(k)) {
+                if (!chavesProtegidas.has(k) && !k.includes('offline') && !k.includes('fila')) {
                     localStorage.removeItem(k);
                 }
             });
@@ -215,7 +283,6 @@
         }
     };
 
-    // ==================== BOTÃO VOLTAR FÍSICO DO ANDROID ====================
     function mostrarToastSair() {
         const toast = document.getElementById('nativeExitToast');
         if (!toast) return;
@@ -225,20 +292,17 @@
     }
 
     function tentarFecharModalAberto() {
-        // 1. SweetAlert2
         if (window.Swal && typeof window.Swal.isVisible === 'function' && window.Swal.isVisible()) {
             window.Swal.close();
             return true;
         }
 
-        // 1.5. Menu Lateral Esquerdo (Hambúrguer)
         const sideDrawer = document.getElementById('appSideDrawer');
         if (sideDrawer && sideDrawer.classList.contains('open')) {
             if (typeof window.fecharDrawerMenuApp === 'function') window.fecharDrawerMenuApp();
             return true;
         }
 
-        // 1.6. Modais Fullscreen do módulo Serviços (ordem de prioridade)
         const modaisServicos = [
             { id: 'modalRevisaoKit', fn: 'fecharModalRevisaoKit' },
             { id: 'modalFinalizarOS', fn: 'fecharModalFinalizarOS' },
@@ -254,7 +318,6 @@
             }
         }
 
-        // 2. Sheets nativos globais
         for (const id of ['modalPerfilApp', 'modalCentralSyncApp']) {
             const el = document.getElementById(id);
             if (el && el.style.display === 'flex') {
@@ -263,7 +326,6 @@
             }
         }
 
-        // 3. Modal Comboio
         const modalComboio = document.getElementById('modalComboioForm');
         if (modalComboio && !modalComboio.classList.contains('hidden')) {
             if (typeof window.fecharModalComboio === 'function') window.fecharModalComboio();
@@ -271,7 +333,22 @@
             return true;
         }
 
-        // 4. Modais Entregas / EPI / QR Express
+        for (const id of ['modalAppBatTroca', 'modalAppBatEnvio']) {
+            const el = document.getElementById(id);
+            if (el && !el.classList.contains('hidden')) {
+                el.classList.add('hidden');
+                el.classList.remove('flex');
+                return true;
+            }
+        }
+
+        const modalFinFL = document.getElementById('modalFinalizarFLApp');
+        if (modalFinFL && !modalFinFL.classList.contains('hidden')) {
+            if (typeof window.fecharModalFinalizarFLApp === 'function') window.fecharModalFinalizarFLApp();
+            else modalFinFL.classList.add('hidden');
+            return true;
+        }
+
         for (const id of ['modalEntregaExpressaApp', 'modalAvaliarFilaApp', 'modalNovaEntregaEPI']) {
             const el = document.getElementById(id);
             if (el && el.style.display === 'flex') {
@@ -281,7 +358,6 @@
             }
         }
 
-        // 5. Outros modais genéricos (Serviços / O.S.)
         const modaisGenericos = document.querySelectorAll('.modal, .almo-modal');
         for (const m of modaisGenericos) {
             const st = window.getComputedStyle(m);
@@ -299,21 +375,17 @@
         if (!CapApp || typeof CapApp.addListener !== 'function') return;
 
         CapApp.addListener('backButton', () => {
-            // Prioridade 1: Fechar qualquer modal/bottom-sheet aberto
             if (tentarFecharModalAberto()) {
                 window.appVibrate(15);
                 return;
             }
 
-            // Prioridade 2: Voltar para a primeira aba se estiver em outra aba
-            const botoesNav = document.querySelectorAll('#bottom-nav .bottom-nav-btn');
-            if (botoesNav.length > 1 && !botoesNav[0].classList.contains('active')) {
+            if (window.__paginaAtualApp && window.__paginaAtualApp !== 'home' && typeof window.navegarPara === 'function') {
                 window.appVibrate(15);
-                botoesNav[0].click();
+                window.navegarPara('home', null);
                 return;
             }
 
-            // Prioridade 3: Duplo toque para sair do aplicativo
             const agora = Date.now();
             if (agora - ultimoToqueVoltar < 2000) {
                 CapApp.exitApp();
@@ -325,19 +397,15 @@
         });
     }
 
-    // ==================== INICIALIZAÇÃO ====================
     document.addEventListener('DOMContentLoaded', () => {
         atualizarBannerOffline();
         registrarBotaoVoltarAndroid();
 
-        // Monitora filas offline de forma leve para manter o selo do topo sempre exato
-        setInterval(window.atualizarBadgeSyncGlobal, 4000);
+        setInterval(window.atualizarBadgeSyncGlobal, 6000);
 
         window.addEventListener('online', () => {
             atualizarBannerOffline();
-            if (typeof window.sincronizarFilaOfflineComboio === 'function') {
-                window.sincronizarFilaOfflineComboio(true);
-            }
+            window.sincronizarTudoApp(true);
         });
         window.addEventListener('offline', atualizarBannerOffline);
         window.addEventListener('storage', window.atualizarBadgeSyncGlobal);

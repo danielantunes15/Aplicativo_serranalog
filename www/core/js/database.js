@@ -57,12 +57,37 @@ const db = {
     },
 
     // --- LOGIN E USUÁRIOS ---
+    ultimoErroUsuario: null,
     async getUsuarioByUsername(username) {
+        this.ultimoErroUsuario = null;
         try {
-            const { data, error } = await supabaseClient.from('usuarios').select('*, filiais(nome)').eq('username', username).maybeSingle();
+            const { data, error } = await supabaseClient
+                .from('usuarios')
+                .select('*, filiais(nome)')
+                .eq('username', username)
+                .maybeSingle();
             if (error) throw error;
             return data;
-        } catch(e) { console.error("Erro getUsuarioByUsername:", e); return null; }
+        } catch (e) {
+            this.ultimoErroUsuario = e;
+            console.error("Erro getUsuarioByUsername:", e);
+            return null;
+        }
+    },
+    async getFiliaisExtrasUsuario(userId) {
+        if (!userId) return [];
+        try {
+            const { data, error } = await supabaseClient
+                .from('usuarios_filiais')
+                .select('filial_id')
+                .eq('usuario_id', Number(userId));
+            if (error) return null;
+            return (data || [])
+                .map(r => parseInt(r.filial_id, 10))
+                .filter(n => !isNaN(n) && n > 0);
+        } catch (e) {
+            return null;
+        }
     },
     async updateUsuarioSenha(id, senha_hash) {
         await supabaseClient.from('usuarios').update({ senha_hash: senha_hash, primeiro_acesso: false }).eq('id', id);
