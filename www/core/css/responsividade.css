@@ -206,37 +206,39 @@ html, body {
         color: #10b981 !important; background: rgba(16, 185, 129, 0.1) !important; border-radius: 8px !important;
     }
     
-    /* 4. MODAIS ESTILO APP (Sobe pela base) */
+    /* 4. MODAIS ESTILO APP (Sobe pela base respeitando Safe Area Android) */
     .modal-overlay, .modal-overlay-fullscreen, .almo-modal {
-        padding: 0 !important;
+        padding: env(safe-area-inset-top, 0px) 0 0 0 !important;
         align-items: flex-end !important;
     }
     .custom-modal, .custom-modal-responsive, .modal-pequeno, .almo-modal-content {
         width: 100% !important;
         max-width: 100% !important;
         height: auto !important;
-        max-height: 92vh !important;
-        border-radius: 24px 24px 0 0 !important;
+        max-height: calc(100dvh - env(safe-area-inset-top, 0px) - 16px) !important;
+        border-radius: 22px 22px 0 0 !important;
         border: none !important;
-        border-top: 4px solid var(--ccol-blue-bright, #3b82f6) !important;
+        border-top: 3px solid var(--ccol-blue-bright, #3b82f6) !important;
         margin: 0 !important;
         display: flex !important;
         flex-direction: column !important;
-        animation: slideUpMobile 0.35s cubic-bezier(0.1, 0.8, 0.2, 1);
+        animation: slideUpMobile 0.28s cubic-bezier(0.1, 0.8, 0.2, 1);
         background: var(--bg-panel, #1e293b) !important;
     }
     .modal-header, .modal-header-responsive {
-        padding: 18px 20px !important;
+        padding: 14px 16px !important;
     }
     .modal-body, .modal-body-scroll {
         flex: 1 !important;
         overflow-y: auto !important;
-        padding: 20px 15px !important;
+        padding: 16px 14px calc(22px + env(safe-area-inset-bottom, 0px)) 14px !important;
     }
     .modal-footer {
-        padding: 15px !important;
-        padding-bottom: env(safe-area-inset-bottom, 25px) !important;
+        padding: 14px 15px calc(18px + env(safe-area-inset-bottom, 0px)) 15px !important;
         flex-direction: column !important;
+    }
+    .modal-footer-oficina {
+        padding: 10px 14px calc(18px + env(safe-area-inset-bottom, 0px)) 14px !important;
     }
     .modal-footer button {
         width: 100% !important;
@@ -354,10 +356,23 @@ html, body {
         width: 100% !important;
         grid-template-columns: 1fr !important;
     }
-    input[type="text"], input[type="number"], input[type="date"], input[type="datetime-local"], select.dark-select, select.input-otimizado {
-        min-height: 48px !important; /* Altura ideal para o dedo tocar */
-        font-size: 16px !important; /* Impede Zoom automático no iPhone */
-        padding: 10px 14px !important;
+    input[type="text"]:not(.pl-10):not(.pl-8):not(.scan-input):not(#inputBuscaMenuApp):not(#appBuscaEntregas),
+    input[type="number"], input[type="date"], input[type="datetime-local"], select.dark-select, select.input-otimizado {
+        min-height: 46px !important;
+        font-size: 16px !important;
+        padding-top: 10px !important;
+        padding-bottom: 10px !important;
+    }
+    input[type="text"].pl-10,
+    input[type="text"].scan-input {
+        padding-left: 38px !important;
+        min-height: 44px !important;
+        font-size: 15px !important;
+    }
+    input[type="text"].pl-8 {
+        padding-left: 34px !important;
+        min-height: 44px !important;
+        font-size: 15px !important;
     }
 }
 

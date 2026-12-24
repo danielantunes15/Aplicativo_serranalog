@@ -1,6 +1,6 @@
-// ==================== www/core/js/menu.js (APP MOBILE v2.2.0 — MENU MODERNO NATIVO) ====================
+// ==================== www/core/js/menu.js (APP MOBILE v2.2.1 — MENU MODERNO NATIVO) ====================
 
-window.APP_VERSION_ATUAL = '2.2.0';
+window.APP_VERSION_ATUAL = '2.2.1';
 
 window.MAPA_MENUS = [
     { id: 'servicos', label: 'Serviços', tituloTopo: 'Serviços (Oficina)', setor: 'Manutenção', icon: 'fas fa-toolbox' },
@@ -20,7 +20,7 @@ const ROTAS = {
     frota_leves: 'modules/gestao_frotas/frotas_leves/frotas_leves_app.html'
 };
 
-const VERSAO_SISTEMA = '2.2.0-apk';
+const VERSAO_SISTEMA = '2.2.1-apk';
 const KEY_CACHE_PERMISSOES = 'serranalog_permissoes_cache_v1';
 const KEY_ULTIMO_MODULO = 'serranalog_app_ultimo_modulo';
 

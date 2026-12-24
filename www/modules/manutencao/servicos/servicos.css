@@ -1153,7 +1153,7 @@ select.input-otimizado option { background: var(--serv-bg-deep); color: #fff; }
 .modal-footer-oficina {
     background: #131c31;
     border-top: 1px solid #334155;
-    padding: 9px 12px;
+    padding: 10px 14px calc(18px + env(safe-area-inset-bottom, 0px)) 14px;
     display: flex;
     justify-content: space-between;
     align-items: center;

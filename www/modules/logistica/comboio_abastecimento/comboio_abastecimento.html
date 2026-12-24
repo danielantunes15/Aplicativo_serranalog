@@ -1,4 +1,4 @@
-<div id="modulo-comboio" class="p-3 md:p-5 pb-44 md:pb-6 w-full max-w-full mx-auto text-slate-100 space-y-4 md:space-y-5">
+<div id="modulo-comboio" class="p-3 md:p-5 pb-24 md:pb-6 w-full max-w-full mx-auto text-slate-100 space-y-4 md:space-y-5">
     <!-- Cabeçalho -->
     <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3 bg-slate-800/80 border border-slate-700/70 rounded-2xl p-4 md:p-5 shadow-lg">
         <div class="flex items-center justify-between gap-3">
@@ -20,6 +20,16 @@
             <button onclick="window.exportarComboioExcel()" title="Exportar Excel"
                 class="md:hidden w-10 h-10 rounded-xl bg-slate-700 active:bg-slate-600 text-emerald-400 flex items-center justify-center border border-slate-600 shrink-0">
                 <i class="fas fa-file-excel text-base"></i>
+            </button>
+        </div>
+
+        <!-- Ações Principais Mobile (sem conflito com o rodapé do App) -->
+        <div class="md:hidden grid grid-cols-2 gap-2.5 pt-1">
+            <button type="button" onclick="window.abrirModalComboio('GRUA')" class="py-3 rounded-xl bg-emerald-600 active:bg-emerald-500 text-white font-bold text-sm flex items-center justify-center gap-2 shadow-lg shadow-emerald-950/50">
+                <i class="fas fa-truck-loading text-base"></i> + Lançar Grua
+            </button>
+            <button type="button" onclick="window.abrirModalComboio('FROTA_LEVE')" class="py-3 rounded-xl bg-blue-600 active:bg-blue-500 text-white font-bold text-sm flex items-center justify-center gap-2 shadow-lg shadow-blue-950/50">
+                <i class="fas fa-car text-base"></i> + Frota Leve
             </button>
         </div>
 
@@ -194,23 +204,13 @@
     </div>
 </div>
 
-<!-- BARRA FIXA INFERIOR NO ANDROID (ACIMA DO BOTTOM-NAV DO APP) -->
-<div class="md:hidden fixed bottom-[66px] left-0 right-0 z-40 bg-slate-900/95 backdrop-blur-md border-t border-slate-700/80 px-3 py-2 shadow-[0_-6px_20px_rgba(0,0,0,0.45)]">
-    <div class="grid grid-cols-2 gap-2.5 max-w-lg mx-auto">
-        <button onclick="window.abrirModalComboio('GRUA')" class="py-3 rounded-xl bg-emerald-600 active:bg-emerald-500 text-white font-bold text-sm flex items-center justify-center gap-2 shadow-lg shadow-emerald-950/60">
-            <i class="fas fa-truck-loading text-base"></i> + Lançar Grua
-        </button>
-        <button onclick="window.abrirModalComboio('FROTA_LEVE')" class="py-3 rounded-xl bg-blue-600 active:bg-blue-500 text-white font-bold text-sm flex items-center justify-center gap-2 shadow-lg shadow-blue-950/60">
-            <i class="fas fa-car text-base"></i> + Frota Leve
-        </button>
-    </div>
-</div>
+<!-- Ações de lançamento movidas para o topo do módulo para não colidir com a barra inferior do App -->
 
 <!-- MODAL DE LANÇAMENTO (TELA CHEIA NATIVA NO ANDROID | CENTRALIZADO NO DESKTOP) -->
 <div id="modalComboioForm" class="fixed inset-0 z-[9999] hidden items-center justify-center bg-black/80 backdrop-blur-sm p-0 md:p-4">
     <div class="bg-slate-900 md:border md:border-slate-700 rounded-none md:rounded-2xl w-full h-full md:h-auto md:max-w-2xl md:max-h-[94vh] shadow-2xl overflow-hidden flex flex-col">
         <!-- App Bar Superior Fixa -->
-        <div class="flex items-center justify-between px-4 md:px-5 py-3.5 md:py-4 bg-slate-800 border-b border-slate-700 shrink-0">
+        <div class="flex items-center justify-between px-4 md:px-5 bg-slate-800 border-b border-slate-700 shrink-0" style="padding-top: calc(14px + env(safe-area-inset-top, 0px)); padding-bottom: 14px;">
             <div class="flex items-center gap-3">
                 <button type="button" onclick="window.fecharModalComboio()" class="md:hidden w-9 h-9 rounded-xl bg-slate-700 active:bg-slate-600 text-white flex items-center justify-center">
                     <i class="fas fa-arrow-left"></i>
@@ -375,7 +375,7 @@
             </div>
 
             <!-- Rodapé Fixo do Modal -->
-            <div class="flex items-center gap-3 px-4 md:px-5 py-3.5 bg-slate-800/95 border-t border-slate-700 shrink-0">
+            <div class="flex items-center gap-3 px-4 md:px-5 bg-slate-800/95 border-t border-slate-700 shrink-0" style="padding-top: 12px; padding-bottom: calc(18px + env(safe-area-inset-bottom, 0px));">
                 <button type="button" onclick="window.fecharModalComboio()" class="px-5 py-3 md:py-2.5 rounded-xl bg-slate-700 active:bg-slate-600 text-slate-200 font-semibold text-sm cursor-pointer">
                     Cancelar
                 </button>

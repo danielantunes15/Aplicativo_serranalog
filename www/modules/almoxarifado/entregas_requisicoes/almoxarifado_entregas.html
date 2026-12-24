@@ -440,13 +440,36 @@
         background: #1e293b;
         width: 100%;
         max-width: 600px;
-        max-height: 92vh;
+        max-height: calc(100dvh - env(safe-area-inset-top, 0px) - 24px);
         overflow-y: auto;
         border-radius: 24px 24px 0 0;
-        padding: 12px 16px 28px 16px;
+        padding: 12px 16px calc(26px + env(safe-area-inset-bottom, 0px)) 16px;
         border-top: 1px solid rgba(148, 163, 184, 0.2);
         animation: sheetUp 0.2s ease-out;
     }
+    .app-ent-top-actions {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 10px;
+        margin-bottom: 12px;
+    }
+    .app-ent-action-btn {
+        border: none;
+        border-radius: 14px;
+        padding: 12px 10px;
+        color: #fff;
+        font-size: 0.82rem;
+        font-weight: 800;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 7px;
+        cursor: pointer;
+        box-shadow: 0 6px 16px rgba(0, 0, 0, 0.25);
+    }
+    .app-ent-action-btn:active { transform: scale(0.96); }
+    .app-ent-action-btn.epi { background: linear-gradient(135deg, #10b981, #059669); }
+    .app-ent-action-btn.qr  { background: linear-gradient(135deg, #d97706, #b45309); }
     @keyframes sheetUp {
         from { transform: translateY(35px); opacity: 0.6; }
         to { transform: translateY(0); opacity: 1; }
@@ -643,17 +666,15 @@
         </button>
     </div>
 
-    <!-- Atalho Destaque: Entrega Expressa (QR Code / O.S.) -->
-    <button type="button" class="app-express-banner" onclick="abrirEntregaExpressaApp()">
-        <div class="app-express-left">
-            <div class="app-express-icon"><i class="fas fa-qrcode"></i></div>
-            <div>
-                <strong>Entrega Expressa (QR Code)</strong>
-                <span>Ler O.S. e dar baixa rápida nas peças</span>
-            </div>
-        </div>
-        <i class="fas fa-chevron-right" style="color:#fbbf24;"></i>
-    </button>
+    <!-- Ações Principais no Topo (sem sobrepor o rodapé do App) -->
+    <div class="app-ent-top-actions">
+        <button type="button" class="app-ent-action-btn epi" onclick="abrirModalNovaEntregaEPI()">
+            <i class="fas fa-plus-circle"></i> Nova Entrega EPI
+        </button>
+        <button type="button" class="app-ent-action-btn qr" onclick="abrirEntregaExpressaApp()">
+            <i class="fas fa-qrcode"></i> Baixa QR (O.S.)
+        </button>
+    </div>
 
     <!-- Banner de Sincronização -->
     <div id="appSyncBanner" class="app-sync-banner">
@@ -717,10 +738,7 @@
     <!-- Lista de Cards -->
     <div id="listaEntregasMobile" class="app-cards-list"></div>
 
-    <!-- Botão Flutuante (FAB) Nova Entrega EPI -->
-    <button type="button" class="app-fab" onclick="abrirModalNovaEntregaEPI()">
-        <i class="fas fa-plus"></i> Nova Entrega EPI
-    </button>
+<!-- Botão Nova Entrega EPI movido para o topo do módulo -->
 </div>
 
 <!-- BOTTOM SHEET: ENTREGA EXPRESSA (QR CODE + CÂMERA) -->
