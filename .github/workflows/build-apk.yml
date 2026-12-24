@@ -69,10 +69,11 @@ jobs:
           }
           EOF
 
-      - name: Instalar dependencias e sincronizar Capacitor
+      - name: Instalar dependencias, empacotar libs offline e compilar Tailwind
         run: |
           node -v
           npm ci || npm install
+          npm run prep:offline
           npx cap sync android
 
       - name: Compactar pasta www e preparar pacote OTA
@@ -119,7 +120,7 @@ jobs:
         with:
           tag_name: v${{ steps.app_ver.outputs.version }}
           name: Versão v${{ steps.app_ver.outputs.version }}
-          body: Atualização automática gerada a partir do www/version.json.
+          body: Atualização automática (100% offline-first) gerada a partir do www/version.json.
           files: |
             dist.zip
             ${{ steps.build_apk.outputs.apk_path }}

@@ -199,6 +199,9 @@
 
     // ==================== COMPRESSÃO E UPLOAD ====================
     function comprimirImagem(file, maxW = 1024, qualidade = 0.72) {
+        if (typeof window.comprimirImagemMobile === 'function') {
+            return window.comprimirImagemMobile(file, { maxW, maxH: maxW, qualidade });
+        }
         return new Promise((resolve, reject) => {
             const img = new Image();
             const url = URL.createObjectURL(file);

@@ -1,10 +1,14 @@
 {
   "name": "aplicativo_serranalog",
-  "version": "1.0.0",
+  "version": "2.2.0",
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "build:css": "npx tailwindcss -i ./www/core/css/tailwind_input.css -o ./www/core/css/tailwind_app.css --minify",
+    "vendor:sync": "node scripts/sync_vendor_offline.mjs",
+    "prep:offline": "npm run vendor:sync && npm run build:css",
+    "cap:sync": "npx cap sync android",
+    "test": "echo \"Use node --check nos scripts em www/\" && exit 0"
   },
   "repository": {
     "type": "git",
@@ -28,6 +32,7 @@
   },
   "devDependencies": {
     "@capacitor/assets": "^4.0.0",
-    "@capacitor/cli": "^9.1.1"
+    "@capacitor/cli": "^9.1.1",
+    "tailwindcss": "^3.4.17"
   }
 }

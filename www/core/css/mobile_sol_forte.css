@@ -1,0 +1,201 @@
+/* ==================== core/css/mobile_sol_forte.css (MODO SOL FORTE / ALTO CONTRASTE) ==================== */
+body.theme-sol-forte {
+    --app-bg: #f1f5f9;
+    --app-surface: #ffffff;
+    --app-border: #cbd5e1;
+    --app-text: #0f172a;
+    --app-muted: #475569;
+    background-color: #f1f5f9 !important;
+    color: #0f172a !important;
+}
+
+body.theme-sol-forte #appLayout.app-layout,
+body.theme-sol-forte #conteudo-principal.main-content {
+    background: #f1f5f9 !important;
+    color: #0f172a !important;
+}
+
+/* Header & Bottom Nav em Sol Forte */
+body.theme-sol-forte .mobile-app-header {
+    background: #ffffff !important;
+    border-bottom: 2px solid #cbd5e1 !important;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
+}
+body.theme-sol-forte #appHeaderTitle { color: #0f172a !important; }
+body.theme-sol-forte .mobile-btn-back,
+body.theme-sol-forte .mobile-btn-theme {
+    background: #f1f5f9 !important;
+    border-color: #cbd5e1 !important;
+    color: #0f172a !important;
+}
+body.theme-sol-forte .mobile-btn-sync {
+    background: #e0f2fe !important;
+    border-color: #0284c7 !important;
+    color: #0369a1 !important;
+}
+body.theme-sol-forte .mobile-btn-sync.has-pending {
+    background: #fef3c7 !important;
+    border-color: #d97706 !important;
+    color: #b45309 !important;
+}
+body.theme-sol-forte .mobile-avatar-btn {
+    background: #dcfce7 !important;
+    border-color: #059669 !important;
+    color: #065f46 !important;
+}
+
+body.theme-sol-forte .mobile-bottom-nav {
+    background: #ffffff !important;
+    border-top: 2px solid #cbd5e1 !important;
+    box-shadow: 0 -4px 16px rgba(15, 23, 42, 0.08) !important;
+}
+body.theme-sol-forte .bottom-nav-btn { color: #475569 !important; }
+body.theme-sol-forte .bottom-nav-btn.active {
+    background: #dbeafe !important;
+    color: #1d4ed8 !important;
+}
+body.theme-sol-forte .bottom-nav-btn.active i { color: #1d4ed8 !important; }
+
+/* Hub, Cards, Aprovações, Scanner 360, Pasta Frota & Sheets */
+body.theme-sol-forte .hub-hero-card,
+body.theme-sol-forte .hub-mod-card,
+body.theme-sol-forte .hub-quick-chip,
+body.theme-sol-forte .aprov-card,
+body.theme-sol-forte .aprov-empty-box,
+body.theme-sol-forte .native-info-card,
+body.theme-sol-forte .quick-sheet-tile,
+body.theme-sol-forte .launcher-user-bar,
+body.theme-sol-forte .launcher-app-tile,
+body.theme-sol-forte .launcher-list-row,
+body.theme-sol-forte .ficha-mob-sec,
+body.theme-sol-forte .pin-doc-summary,
+body.theme-sol-forte .perfil-status-pill-card,
+body.theme-sol-forte .app-sig-hist-row,
+body.theme-sol-forte .sync-item-card,
+body.theme-sol-forte .pasta-doc-card,
+body.theme-sol-forte .card360-sec,
+body.theme-sol-forte .adv-mob-card {
+    background: #ffffff !important;
+    border: 1.5px solid #cbd5e1 !important;
+    color: #0f172a !important;
+    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.05) !important;
+}
+
+body.theme-sol-forte .native-sheet-panel {
+    background: #f8fafc !important;
+    border-color: #cbd5e1 !important;
+    color: #0f172a !important;
+}
+body.theme-sol-forte .native-sheet-head h3,
+body.theme-sol-forte .hub-greeting,
+body.theme-sol-forte .hub-greeting strong,
+body.theme-sol-forte .hub-mod-title,
+body.theme-sol-forte .aprov-card-title,
+body.theme-sol-forte .native-info-row strong,
+body.theme-sol-forte .quick-sheet-tile strong,
+body.theme-sol-forte .launcher-user-left strong,
+body.theme-sol-forte .launcher-app-txt strong,
+body.theme-sol-forte .ficha-mob-kv strong,
+body.theme-sol-forte .pin-doc-title,
+body.theme-sol-forte .pasta-doc-placa,
+body.theme-sol-forte .card360-title {
+    color: #0f172a !important;
+}
+
+body.theme-sol-forte .hub-role-line,
+body.theme-sol-forte .hub-mod-desc,
+body.theme-sol-forte .hub-section-title,
+body.theme-sol-forte .aprov-card-meta,
+body.theme-sol-forte .native-info-row span,
+body.theme-sol-forte .quick-sheet-tile span,
+body.theme-sol-forte .launcher-user-left span,
+body.theme-sol-forte .launcher-app-txt span,
+body.theme-sol-forte .launcher-section-lbl,
+body.theme-sol-forte .ficha-mob-kv span,
+body.theme-sol-forte .pin-doc-sub {
+    color: #475569 !important;
+}
+
+body.theme-sol-forte .hub-branch-pill {
+    background: #e0f2fe !important;
+    border-color: #0284c7 !important;
+    color: #0369a1 !important;
+}
+
+body.theme-sol-forte .hub-alert-card.sync {
+    background: #fef3c7 !important;
+    border-color: #d97706 !important;
+}
+body.theme-sol-forte .hub-alert-card.sign {
+    background: #f3e8ff !important;
+    border-color: #7c3aed !important;
+}
+body.theme-sol-forte .hub-alert-text strong { color: #0f172a !important; }
+body.theme-sol-forte .hub-alert-text span { color: #334155 !important; }
+
+body.theme-sol-forte .aprov-chip,
+body.theme-sol-forte .aprov-refresh-btn,
+body.theme-sol-forte .aprov-btn-sec,
+body.theme-sol-forte .side-drawer-search input,
+body.theme-sol-forte .app-branch-select,
+body.theme-sol-forte .app-pin-input,
+body.theme-sol-forte .pin-key,
+body.theme-sol-forte .perfil-tabs-bar,
+body.theme-sol-forte .app-rubrica-mode-btn,
+body.theme-sol-forte .adv-mob-input,
+body.theme-sol-forte .adv-mob-select,
+body.theme-sol-forte .adv-mob-textarea,
+body.theme-sol-forte .scan-input {
+    background: #ffffff !important;
+    border: 1.5px solid #94a3b8 !important;
+    color: #0f172a !important;
+}
+body.theme-sol-forte .aprov-chip.active {
+    background: #7c3aed !important;
+    border-color: #6d28d9 !important;
+    color: #ffffff !important;
+}
+body.theme-sol-forte .perfil-tab-btn { color: #475569 !important; }
+body.theme-sol-forte .perfil-tab-btn.active { background: #1d4ed8 !important; color: #ffffff !important; }
+body.theme-sol-forte .native-sheet-close { background: #e2e8f0 !important; color: #0f172a !important; }
+body.theme-sol-forte .pin-key:active { background: #cbd5e1 !important; }
+
+/* Adaptação Sol Forte para módulos legados com classes Tailwind dark */
+body.theme-sol-forte .bg-slate-900,
+body.theme-sol-forte .bg-slate-900\/90,
+body.theme-sol-forte .bg-slate-900\/80,
+body.theme-sol-forte .bg-slate-800,
+body.theme-sol-forte .bg-slate-800\/80,
+body.theme-sol-forte .bg-slate-950,
+body.theme-sol-forte .bg-slate-950\/70 {
+    background-color: #ffffff !important;
+    color: #0f172a !important;
+}
+body.theme-sol-forte .border-slate-800,
+body.theme-sol-forte .border-slate-700 {
+    border-color: #cbd5e1 !important;
+}
+body.theme-sol-forte .text-white,
+body.theme-sol-forte .text-slate-100,
+body.theme-sol-forte .text-slate-200 {
+    color: #0f172a !important;
+}
+body.theme-sol-forte .text-slate-300,
+body.theme-sol-forte .text-slate-400 {
+    color: #475569 !important;
+}
+body.theme-sol-forte button.text-white,
+body.theme-sol-forte .bg-blue-600,
+body.theme-sol-forte .bg-emerald-600,
+body.theme-sol-forte .bg-amber-600,
+body.theme-sol-forte .bg-sky-600,
+body.theme-sol-forte .bg-rose-600,
+body.theme-sol-forte .bg-violet-600 {
+    color: #ffffff !important;
+}
+
+body.theme-sol-forte .ptr-pill {
+    background: #ffffff !important;
+    border-color: #94a3b8 !important;
+    color: #0f172a !important;
+}

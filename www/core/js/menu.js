@@ -1,6 +1,6 @@
-// ==================== www/core/js/menu.js (APP MOBILE v2.1.0 — MENU MODERNO NATIVO) ====================
+// ==================== www/core/js/menu.js (APP MOBILE v2.2.0 — MENU MODERNO NATIVO) ====================
 
-window.APP_VERSION_ATUAL = '2.1.0';
+window.APP_VERSION_ATUAL = '2.2.0';
 
 window.MAPA_MENUS = [
     { id: 'servicos', label: 'Serviços', tituloTopo: 'Serviços (Oficina)', setor: 'Manutenção', icon: 'fas fa-toolbox' },
@@ -20,7 +20,7 @@ const ROTAS = {
     frota_leves: 'modules/gestao_frotas/frotas_leves/frotas_leves_app.html'
 };
 
-const VERSAO_SISTEMA = '2.1.0-apk';
+const VERSAO_SISTEMA = '2.2.0-apk';
 const KEY_CACHE_PERMISSOES = 'serranalog_permissoes_cache_v1';
 const KEY_ULTIMO_MODULO = 'serranalog_app_ultimo_modulo';
 
@@ -58,7 +58,6 @@ function htmlSkeletonModulo() {
         </div>`;
 }
 
-// ==================== BARRA INFERIOR MODERNA (5 SLOTS + BOTÃO CENTRAL +) ====================
 function renderizarBottomNavApp() {
     const nav = document.getElementById('bottom-nav');
     if (!nav) return;
@@ -101,7 +100,6 @@ function renderizarBottomNavApp() {
     if (typeof window.atualizarBadgePendenciasAssinaturaApp === 'function') window.atualizarBadgePendenciasAssinaturaApp();
 }
 
-// ==================== QUICK ACTIONS BOTTOM SHEET (BOTÃO CENTRAL +) ====================
 window.abrirQuickActionsApp = function () {
     if (typeof window.appVibrate === 'function') window.appVibrate(18);
     const grid = document.getElementById('gridQuickActionsApp');
@@ -109,23 +107,47 @@ window.abrirQuickActionsApp = function () {
     if (!grid || !modal) return;
 
     const metaMap = window.APP_META_MODULOS || {};
-    const itens = menusLiberadosAtuais.map(m => {
+    const itens = [
+        `
+            <button type="button" class="quick-sheet-tile" onclick="fecharSheetNativo('modalQuickActionsApp'); navegarPara('scanner_360', null);">
+                <div class="quick-sheet-ic" style="background:rgba(34,211,238,0.16); color:#22d3ee;"><i class="fas fa-qrcode"></i></div>
+                <strong>Scanner 360º</strong>
+                <span>QR / Placa / Raio-X</span>
+            </button>
+        `,
+        `
+            <button type="button" class="quick-sheet-tile" onclick="fecharSheetNativo('modalQuickActionsApp'); navegarPara('pasta_frota', null);">
+                <div class="quick-sheet-ic" style="background:rgba(96,165,250,0.16); color:#60a5fa;"><i class="fas fa-folder-open"></i></div>
+                <strong>Pasta da Frota</strong>
+                <span>CRLV &amp; AET Offline</span>
+            </button>
+        `
+    ];
+
+    menusLiberadosAtuais.forEach(m => {
         const meta = metaMap[m.id] || {};
-        return `
+        itens.push(`
             <button type="button" class="quick-sheet-tile" onclick="fecharSheetNativo('modalQuickActionsApp'); abrirAcaoRapidaApp('${m.id}', '${meta.acaoFn || ''}');">
                 <div class="quick-sheet-ic" style="background:${meta.bg || 'rgba(56,189,248,0.15)'}; color:${meta.cor || '#38bdf8'};">
                     <i class="${meta.acaoIcon || m.icon}"></i>
                 </div>
                 <strong>${meta.acaoLabel || m.label}</strong>
                 <span>${m.setor}</span>
-            </button>`;
+            </button>
+        `);
     });
 
     itens.push(`
+        <button type="button" class="quick-sheet-tile" onclick="fecharSheetNativo('modalQuickActionsApp'); navegarPara('nova_advertencia', null);">
+            <div class="quick-sheet-ic" style="background:rgba(245,158,11,0.16); color:#fbbf24;"><i class="fas fa-gavel"></i></div>
+            <strong>Nova Abordagem</strong>
+            <span>Advertência RH c/ PIN</span>
+        </button>
+    `);
+
+    itens.push(`
         <button type="button" class="quick-sheet-tile" onclick="fecharSheetNativo('modalQuickActionsApp'); navegarPara('aprovacoes', null);">
-            <div class="quick-sheet-ic" style="background:rgba(168,85,247,0.16); color:#c084fc;">
-                <i class="fas fa-file-signature"></i>
-            </div>
+            <div class="quick-sheet-ic" style="background:rgba(168,85,247,0.16); color:#c084fc;"><i class="fas fa-file-signature"></i></div>
             <strong>Assinar Pendências</strong>
             <span>O.C. &amp; Advertências</span>
         </button>
@@ -135,7 +157,6 @@ window.abrirQuickActionsApp = function () {
     modal.style.display = 'flex';
 };
 
-// ==================== MODERN NATIVE APP LAUNCHER SHEET (MENU) ====================
 function renderizarGridLauncherApp(termoBusca = '') {
     const grid = document.getElementById('gridModulosLauncherApp');
     if (!grid) return;
@@ -143,7 +164,18 @@ function renderizarGridLauncherApp(termoBusca = '') {
     const termo = String(termoBusca || '').trim().toLowerCase();
     const metaMap = window.APP_META_MODULOS || {};
 
-    const filtrados = menusLiberadosAtuais.filter(m => {
+    const extrasNativos = [
+        { id: 'scanner_360', label: 'Scanner 360º', setor: 'Consulta Rápida', icon: 'fas fa-qrcode', cor: '#22d3ee', bg: 'rgba(34,211,238,0.15)' },
+        { id: 'pasta_frota', label: 'CRLV & AET', setor: 'Pasta Offline', icon: 'fas fa-folder-open', cor: '#60a5fa', bg: 'rgba(96,165,250,0.15)' },
+        { id: 'nova_advertencia', label: 'Abordagem RH', setor: 'Advertências', icon: 'fas fa-gavel', cor: '#fbbf24', bg: 'rgba(245,158,11,0.15)' }
+    ];
+
+    const todos = [
+        ...menusLiberadosAtuais.map(m => ({ ...m, ...(metaMap[m.id] || { cor: '#38bdf8', bg: 'rgba(56,189,248,0.15)' }) })),
+        ...extrasNativos
+    ];
+
+    const filtrados = todos.filter(m => {
         if (!termo) return true;
         return (
             String(m.label || '').toLowerCase().includes(termo) ||
@@ -158,11 +190,10 @@ function renderizarGridLauncherApp(termoBusca = '') {
     }
 
     grid.innerHTML = filtrados.map(m => {
-        const meta = metaMap[m.id] || { cor: '#38bdf8', bg: 'rgba(56,189,248,0.15)' };
         const ativo = paginaAtivaAtual === m.id;
         return `
             <button type="button" class="launcher-app-tile ${ativo ? 'active' : ''}" onclick="selecionarModuloDoLauncher('${m.id}')">
-                <div class="launcher-app-ic" style="background:${meta.bg}; color:${meta.cor};">
+                <div class="launcher-app-ic" style="background:${m.bg}; color:${m.cor};">
                     <i class="${m.icon}"></i>
                 </div>
                 <div class="launcher-app-txt">
@@ -200,12 +231,10 @@ window.selecionarModuloDoLauncher = function (pagina) {
     window.navegarPara(pagina, null);
 };
 
-// Aliases de compatibilidade
 window.abrirDrawerMenuApp = window.abrirMenuLauncherApp;
 window.fecharDrawerMenuApp = window.fecharMenuLauncherApp;
 window.selecionarModuloDoDrawer = window.selecionarModuloDoLauncher;
 
-// ==================== PERMISSÕES E BOOT DO MENU ====================
 function aplicarPermissoesNaInterface(permissoesAtuais, navegarPrimeiro = true) {
     const userRole = (window.currentUser && window.currentUser.role) ? window.currentUser.role : 'Operacional';
     const userKey = window.currentUser ? 'user_' + window.currentUser.id : '';
@@ -226,24 +255,19 @@ function aplicarPermissoesNaInterface(permissoesAtuais, navegarPrimeiro = true) 
     ));
     const isAdmin = isGlobalAdmin || userRole === 'Admin';
 
-    const menusLiberados = window.MAPA_MENUS.filter(menu => isAdmin || (Array.isArray(meusMenus) && meusMenus.includes(menu.id)));
-    menusLiberadosAtuais = menusLiberados;
+    menusLiberadosAtuais = window.MAPA_MENUS.filter(menu => isAdmin || (Array.isArray(meusMenus) && meusMenus.includes(menu.id)));
 
     renderizarGridLauncherApp('');
     renderizarBottomNavApp();
 
-    if (navegarPrimeiro) {
-        window.navegarPara('home', null);
-    }
+    if (navegarPrimeiro) window.navegarPara('home', null);
 }
 
 window.renderizarMenu = async function () {
     const permissoesLocais = lerPermissoesCacheLocal();
     const temCache = Object.keys(permissoesLocais).length > 0;
 
-    if (temCache || !navigator.onLine) {
-        aplicarPermissoesNaInterface(permissoesLocais, true);
-    }
+    if (temCache || !navigator.onLine) aplicarPermissoesNaInterface(permissoesLocais, true);
 
     if (navigator.onLine && typeof db !== 'undefined' && typeof db.getPermissoesDB === 'function') {
         try {
@@ -263,7 +287,6 @@ window.renderizarMenu = async function () {
     }
 };
 
-// ==================== NAVEGAÇÃO & AÇÕES RÁPIDAS 1 TOQUE ====================
 window.abrirAcaoRapidaApp = async function (pagina, fnAcao) {
     if (typeof window.appVibrate === 'function') window.appVibrate(18);
     await window.navegarPara(pagina, null);
@@ -274,8 +297,38 @@ window.abrirAcaoRapidaApp = async function (pagina, fnAcao) {
     }
 };
 
+window.recarregarTelaAtualApp = async function () {
+    const p = window.__paginaAtualApp || 'home';
+    if (p === 'home' && typeof window.renderizarHomeHubApp === 'function') {
+        await window.renderizarHomeHubApp(menusLiberadosAtuais);
+    } else if (p === 'aprovacoes' && typeof window.renderizarTelaAprovacoesApp === 'function') {
+        await window.renderizarTelaAprovacoesApp();
+    } else if (p === 'pasta_frota' && typeof window.renderizarTelaPastaFrotaApp === 'function') {
+        await window.renderizarTelaPastaFrotaApp();
+    } else if (p === 'scanner_360' && typeof window.renderizarTelaScanner360App === 'function') {
+        await window.renderizarTelaScanner360App();
+    } else if (p === 'nova_advertencia' && typeof window.renderizarTelaNovaAdvertenciaApp === 'function') {
+        await window.renderizarTelaNovaAdvertenciaApp();
+    } else if (p === 'servicos' && typeof window.renderizarTelaServicos === 'function') {
+        await window.renderizarTelaServicos(false, false);
+    } else if (p === 'almoxarifado_entregas' && typeof window.renderizarAlmoxarifadoEntregas === 'function') {
+        await window.renderizarAlmoxarifadoEntregas();
+    } else if (p === 'comboio_abastecimento' && typeof window.initComboioAbastecimento === 'function') {
+        await window.initComboioAbastecimento();
+    } else if (p === 'campo_controle_baterias' && typeof window.initCampoControleBaterias === 'function') {
+        await window.initCampoControleBaterias();
+    } else if (p === 'frota_leves' && typeof window.initFrotaLevesApp === 'function') {
+        await window.initFrotaLevesApp();
+    }
+};
+
 window.navegarPara = async function (pagina, elementoClicado) {
     if (elementoClicado && typeof window.appVibrate === 'function') window.appVibrate(15);
+
+    // Garante que a câmera QR seja liberada ao sair do Scanner 360º
+    if (paginaAtivaAtual === 'scanner_360' && pagina !== 'scanner_360' && typeof window.pararCameraScanner360App === 'function') {
+        await window.pararCameraScanner360App();
+    }
 
     const mainContent = document.getElementById('conteudo-principal');
     const tituloEl = document.getElementById('appHeaderTitle');
@@ -283,30 +336,23 @@ window.navegarPara = async function (pagina, elementoClicado) {
     const logoHeader = document.getElementById('appHeaderLogoImg');
     if (!mainContent) return;
 
-    if (pagina === 'home') {
-        paginaAtivaAtual = 'home';
-        window.__paginaAtualApp = 'home';
-        if (tituloEl) tituloEl.innerText = 'Serranalog';
-        if (btnVoltar) btnVoltar.style.display = 'none';
-        if (logoHeader) logoHeader.style.display = 'block';
-        renderizarBottomNavApp();
-        if (typeof window.renderizarHomeHubApp === 'function') {
-            await window.renderizarHomeHubApp(menusLiberadosAtuais);
-        }
-        mainContent.scrollTop = 0;
-        return;
-    }
+    const vistasNativas = {
+        home: { titulo: 'Serranalog', fn: () => window.renderizarHomeHubApp?.(menusLiberadosAtuais), isHome: true },
+        aprovacoes: { titulo: 'Aprovações & Assinaturas', fn: () => window.renderizarTelaAprovacoesApp?.() },
+        pasta_frota: { titulo: 'Pasta Digital (CRLV/AET)', fn: () => window.renderizarTelaPastaFrotaApp?.() },
+        scanner_360: { titulo: 'Scanner & Cartão 360º', fn: () => window.renderizarTelaScanner360App?.() },
+        nova_advertencia: { titulo: 'Abordagem / Advertência', fn: () => window.renderizarTelaNovaAdvertenciaApp?.() }
+    };
 
-    if (pagina === 'aprovacoes') {
-        paginaAtivaAtual = 'aprovacoes';
-        window.__paginaAtualApp = 'aprovacoes';
-        if (tituloEl) tituloEl.innerText = 'Aprovações & Assinaturas';
-        if (btnVoltar) btnVoltar.style.display = 'inline-flex';
-        if (logoHeader) logoHeader.style.display = 'none';
+    if (vistasNativas[pagina]) {
+        const cfg = vistasNativas[pagina];
+        paginaAtivaAtual = pagina;
+        window.__paginaAtualApp = pagina;
+        if (tituloEl) tituloEl.innerText = cfg.titulo;
+        if (btnVoltar) btnVoltar.style.display = cfg.isHome ? 'none' : 'inline-flex';
+        if (logoHeader) logoHeader.style.display = cfg.isHome ? 'block' : 'none';
         renderizarBottomNavApp();
-        if (typeof window.renderizarTelaAprovacoesApp === 'function') {
-            await window.renderizarTelaAprovacoesApp();
-        }
+        await cfg.fn();
         mainContent.scrollTop = 0;
         return;
     }
@@ -335,17 +381,11 @@ window.navegarPara = async function (pagina, elementoClicado) {
         mainContent.innerHTML = pageCache[pagina];
         mainContent.scrollTop = 0;
 
-        if (pagina === 'servicos' && typeof window.renderizarTelaServicos === 'function') {
-            window.renderizarTelaServicos();
-        } else if (pagina === 'almoxarifado_entregas' && typeof window.renderizarAlmoxarifadoEntregas === 'function') {
-            window.renderizarAlmoxarifadoEntregas();
-        } else if (pagina === 'comboio_abastecimento' && typeof window.initComboioAbastecimento === 'function') {
-            window.initComboioAbastecimento();
-        } else if (pagina === 'campo_controle_baterias' && typeof window.initCampoControleBaterias === 'function') {
-            window.initCampoControleBaterias();
-        } else if (pagina === 'frota_leves' && typeof window.initFrotaLevesApp === 'function') {
-            window.initFrotaLevesApp();
-        }
+        if (pagina === 'servicos' && typeof window.renderizarTelaServicos === 'function') window.renderizarTelaServicos();
+        else if (pagina === 'almoxarifado_entregas' && typeof window.renderizarAlmoxarifadoEntregas === 'function') window.renderizarAlmoxarifadoEntregas();
+        else if (pagina === 'comboio_abastecimento' && typeof window.initComboioAbastecimento === 'function') window.initComboioAbastecimento();
+        else if (pagina === 'campo_controle_baterias' && typeof window.initCampoControleBaterias === 'function') window.initCampoControleBaterias();
+        else if (pagina === 'frota_leves' && typeof window.initFrotaLevesApp === 'function') window.initFrotaLevesApp();
 
         if (typeof window.atualizarBadgeSyncGlobal === 'function') window.atualizarBadgeSyncGlobal();
     } catch (error) {

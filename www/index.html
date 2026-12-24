@@ -16,25 +16,39 @@
                 navigator.serviceWorker.register('./sw.js').catch(() => {});
             });
         }
+        // Carregador local-first: usa ./vendor/ 100% offline e só recorre à CDN se o dev ainda não rodou npm run prep:offline
+        window.__carregarScriptFallback = function (cdnUrl) {
+            if (!navigator.onLine) return;
+            var s = document.createElement('script');
+            s.src = cdnUrl;
+            document.head.appendChild(s);
+        };
+        window.__carregarCssFallback = function (cdnUrl) {
+            if (!navigator.onLine) return;
+            var l = document.createElement('link');
+            l.rel = 'stylesheet';
+            l.href = cdnUrl;
+            document.head.appendChild(l);
+        };
     </script>
 
-    <!-- CSS Local (0ms offline) -->
+    <!-- CSS 100% Local (carrega em 0ms offline) -->
+    <link rel="stylesheet" href="core/css/tailwind_app.css?v=2.2.0" onerror="window.__carregarScriptFallback('https://cdn.tailwindcss.com')">
     <link rel="stylesheet" href="core/css/global.css">
     <link rel="stylesheet" href="core/css/auth.css">
     <link rel="stylesheet" href="core/css/responsividade.css">
-    <link rel="stylesheet" href="core/css/mobile_app.css?v=2.1.0">
-    <link rel="stylesheet" href="core/css/mobile_assinaturas.css?v=2.1.0">
+    <link rel="stylesheet" href="core/css/mobile_app.css?v=2.2.0">
+    <link rel="stylesheet" href="core/css/mobile_assinaturas.css?v=2.2.0">
+    <link rel="stylesheet" href="core/css/mobile_sol_forte.css?v=2.2.0">
 
-    <!-- CSS Externo não-bloqueante -->
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" media="print" onload="this.media='all'">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" media="print" onload="this.media='all'">
-    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" media="print" onload="this.media='all'">
+    <!-- Vendor CSS Local (com fallback CDN automático se ainda não sincronizado) -->
+    <link rel="stylesheet" href="vendor/fontawesome/css/all.min.css" onerror="window.__carregarCssFallback('https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css')">
+    <link rel="stylesheet" href="vendor/leaflet/leaflet.css" onerror="window.__carregarCssFallback('https://unpkg.com/leaflet@1.9.4/dist/leaflet.css')">
 
-    <!-- Bibliotecas usadas pelos módulos embarcados -->
-    <script src="https://cdn.tailwindcss.com" defer></script>
-    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" defer></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js" defer></script>
-    <script src="https://unpkg.com/html5-qrcode" defer></script>
+    <!-- Vendor JS Local (100% Offline-First) -->
+    <script src="vendor/leaflet/leaflet.js" defer onerror="window.__carregarScriptFallback('https://unpkg.com/leaflet@1.9.4/dist/leaflet.js')"></script>
+    <script src="vendor/xlsx/xlsx.full.min.js" defer onerror="window.__carregarScriptFallback('https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js')"></script>
+    <script src="vendor/html5-qrcode/html5-qrcode.min.js" defer onerror="window.__carregarScriptFallback('https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js')"></script>
 </head>
 <body class="dark-mode">
     <script src="core/js/config_manutencao.js"></script>
@@ -72,6 +86,9 @@
 
             <div class="mobile-header-actions">
                 <span id="appHeaderNetDot" class="app-net-dot online" title="Online"></span>
+                <button type="button" id="btnToggleSolForte" class="mobile-btn-theme" onclick="alternarTemaSolForteApp()" title="Alternar Modo Sol Forte (Alto Contraste)">
+                    <i class="fas fa-sun"></i>
+                </button>
                 <button type="button" id="btnCentralSyncHeader" class="mobile-btn-sync" onclick="abrirCentralSyncApp()" title="Central de Sincronização Offline">
                     <i class="fas fa-cloud-upload-alt"></i>
                     <span id="badgeSyncTotalHeader" class="mobile-sync-badge">0</span>
@@ -90,7 +107,7 @@
         <span id="loggedUserName" style="display:none;"></span>
 
         <div id="offlineBanner" class="mobile-offline-banner">
-            <i class="fas fa-wifi"></i> Sem sinal. Modo offline ativo — seus lançamentos serão sincronizados automaticamente.
+            <i class="fas fa-wifi"></i> Sem sinal. Modo offline ativo — lançamentos serão enviados automaticamente.
         </div>
 
         <main id="conteudo-principal" class="main-content"></main>
@@ -142,7 +159,7 @@
                 <input type="text" id="inputBuscaMenuApp" placeholder="Buscar módulo..." oninput="filtrarDrawerMenuApp()" autocomplete="off">
             </div>
 
-            <div class="launcher-section-lbl">Módulos Operacionais</div>
+            <div class="launcher-section-lbl">Módulos &amp; Consultas</div>
             <div id="gridModulosLauncherApp" class="launcher-apps-grid"></div>
 
             <div class="launcher-section-lbl">Governança &amp; Conta</div>
@@ -159,6 +176,10 @@
                     <span class="launcher-list-row-left"><i class="fas fa-cloud-upload-alt" style="color:#38bdf8;"></i> Central de Sincronização Offline</span>
                     <i class="fas fa-chevron-right" style="color:#64748b; font-size:0.75rem;"></i>
                 </button>
+                <button type="button" class="launcher-list-row" onclick="alternarTemaSolForteApp()">
+                    <span class="launcher-list-row-left"><i class="fas fa-sun" style="color:#fbbf24;"></i> Alternar Modo Sol Forte</span>
+                    <i class="fas fa-adjust" style="color:#64748b; font-size:0.85rem;"></i>
+                </button>
                 <button type="button" class="launcher-list-row" style="color:#fca5a5; border-color:rgba(239,68,68,0.28);" onclick="fecharMenuLauncherApp(); fazerLogout();">
                     <span class="launcher-list-row-left"><i class="fas fa-sign-out-alt" style="color:#f87171;"></i> Sair da Conta</span>
                 </button>
@@ -166,9 +187,9 @@
         </div>
     </div>
 
-    <!-- BOTTOM SHEET 3: CENTRAL DE SINCRONIZAÇÃO (4 FILAS) -->
+    <!-- BOTTOM SHEET 3: CENTRAL DE SINCRONIZAÇÃO + INSPEÇÃO INDIVIDUAL (4 FILAS) -->
     <div id="modalCentralSyncApp" class="native-sheet-backdrop" onclick="if(event.target===this) fecharSheetNativo('modalCentralSyncApp')">
-        <div class="native-sheet-panel">
+        <div class="native-sheet-panel" style="max-height: 90vh;">
             <div class="native-sheet-handle"></div>
             <div class="native-sheet-head">
                 <h3><i class="fas fa-cloud-upload-alt" style="color:#38bdf8;"></i> Central de Sincronização</h3>
@@ -182,6 +203,9 @@
                 <div class="native-info-row"><span>Baterias (Campo / Gruas)</span><strong id="syncQtdBaterias" style="color:#fbbf24;">0</strong></div>
                 <div class="native-info-row"><span>Checklist Frota Leve</span><strong id="syncQtdFrotasLeves" style="color:#fbbf24;">0</strong></div>
             </div>
+
+            <div class="launcher-section-lbl" style="margin-top:4px;">Inspeção Individual das Filas</div>
+            <div id="listaInspecaoItensSync" class="sync-items-list"></div>
 
             <button type="button" id="btnSincronizarTudoApp" class="native-sheet-btn" style="background:linear-gradient(135deg,#10b981,#059669);" onclick="sincronizarTudoApp(false)">
                 <i class="fas fa-sync-alt"></i> Sincronizar Tudo Agora
@@ -217,12 +241,8 @@
             </div>
 
             <div id="pinDotsRow" class="pin-dots-row">
-                <span class="pin-dot"></span>
-                <span class="pin-dot"></span>
-                <span class="pin-dot"></span>
-                <span class="pin-dot"></span>
-                <span class="pin-dot"></span>
-                <span class="pin-dot"></span>
+                <span class="pin-dot"></span><span class="pin-dot"></span><span class="pin-dot"></span>
+                <span class="pin-dot"></span><span class="pin-dot"></span><span class="pin-dot"></span>
             </div>
             <div id="pinKeypadErroMsg" class="pin-erro-msg"></div>
 
@@ -285,16 +305,22 @@
                         <span>Base / Filial Ativa</span>
                         <div id="perfilAppBranchSlot"></div>
                     </div>
-                    <div class="native-info-row"><span>Versão do App</span><strong id="perfilAppVersao" style="color:#38bdf8;">v2.1.0</strong></div>
+                    <div class="native-info-row">
+                        <span>Tema Visual</span>
+                        <button type="button" class="aprov-btn-sec" style="padding:5px 10px; font-size:0.74rem;" onclick="alternarTemaSolForteApp()">
+                            <i class="fas fa-sun" style="color:#fbbf24;"></i> <span id="perfilTemaLabel">Escuro (Padrão)</span>
+                        </button>
+                    </div>
+                    <div class="native-info-row"><span>Versão do App</span><strong id="perfilAppVersao" style="color:#38bdf8;">v2.2.0</strong></div>
                     <div class="native-info-row"><span>Pendências Offline</span><strong id="perfilAppPendencias" style="color:#34d399;">Tudo sincronizado</strong></div>
                 </div>
 
                 <div class="native-info-card">
                     <div style="font-size:0.74rem; font-weight:800; color:#38bdf8; text-transform:uppercase; margin-bottom:8px;">Alterar Senha de Acesso</div>
                     <div style="display:flex; flex-direction:column; gap:8px;">
-                        <input type="password" id="appSenhaAtual" class="app-branch-select" style="color:#fff;" placeholder="Senha atual">
-                        <input type="password" id="appSenhaNova" class="app-branch-select" style="color:#fff;" placeholder="Nova senha (mín. 8 caract., letras e números)">
-                        <input type="password" id="appSenhaConf" class="app-branch-select" style="color:#fff;" placeholder="Confirmar nova senha">
+                        <input type="password" id="appSenhaAtual" class="app-branch-select" placeholder="Senha atual">
+                        <input type="password" id="appSenhaNova" class="app-branch-select" placeholder="Nova senha (mín. 8 caract., letras e números)">
+                        <input type="password" id="appSenhaConf" class="app-branch-select" placeholder="Confirmar nova senha">
                         <button type="button" class="native-sheet-btn" style="margin-top:2px; background:#0284c7;" onclick="trocarMinhaSenhaApp()">
                             <i class="fas fa-key"></i> Atualizar Senha
                         </button>
@@ -305,7 +331,7 @@
                     <i class="fas fa-cloud-download-alt"></i> Verificar Atualização
                 </button>
                 <button type="button" class="native-sheet-btn" style="background:#334155;" onclick="limparCacheSeguroApp()">
-                    <i class="fas fa-broom"></i> Limpar Cache (Protege Filas Offline)
+                    <i class="fas fa-broom"></i> Limpar Cache (Protege Filas &amp; PDFs)
                 </button>
                 <button type="button" class="native-sheet-btn" style="background:rgba(239,68,68,0.16); color:#fca5a5; border:1px solid rgba(239,68,68,0.4);" onclick="fecharSheetNativo('modalPerfilApp'); fazerLogout();">
                     <i class="fas fa-sign-out-alt"></i> Sair da Conta
@@ -377,22 +403,27 @@
 
     <div id="nativeExitToast">Pressione Voltar novamente para sair</div>
 
-    <!-- Bibliotecas Essenciais -->
-    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11" defer></script>
-    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
+    <!-- Bibliotecas Essenciais (100% Local-First com fallback CDN) -->
+    <script src="vendor/sweetalert2/sweetalert2.all.min.js" defer onerror="window.__carregarScriptFallback('https://cdn.jsdelivr.net/npm/sweetalert2@11')"></script>
+    <script src="vendor/supabase/supabase.min.js" defer onerror="window.__carregarScriptFallback('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2')"></script>
 
     <!-- Core do Aplicativo -->
-    <script src="core/js/database.js?v=2.1.0" defer></script>
-    <script src="core/js/audit_app.js?v=2.1.0" defer></script>
-    <script src="core/js/auth.js?v=2.1.0" defer></script>
+    <script src="core/js/database.js?v=2.2.0" defer></script>
+    <script src="core/js/audit_app.js?v=2.2.0" defer></script>
+    <script src="core/js/midia_offline_app.js?v=2.2.0" defer></script>
+    <script src="core/js/auth.js?v=2.2.0" defer></script>
     <script src="core/js/estado.js" defer></script>
-    <script src="core/js/assinaturas_app.js?v=2.1.0" defer></script>
-    <script src="core/js/perfil_assinatura_app.js?v=2.1.0" defer></script>
-    <script src="core/js/home_hub.js?v=2.1.0" defer></script>
-    <script src="core/js/menu.js?v=2.1.0" defer></script>
+    <script src="core/js/assinaturas_app.js?v=2.2.0" defer></script>
+    <script src="core/js/perfil_assinatura_app.js?v=2.2.0" defer></script>
+    <script src="core/js/pasta_frota_app.js?v=2.2.0" defer></script>
+    <script src="core/js/scanner_360_app.js?v=2.2.0" defer></script>
+    <script src="core/js/advertencia_app.js?v=2.2.0" defer></script>
+    <script src="core/js/home_hub.js?v=2.2.0" defer></script>
+    <script src="core/js/menu.js?v=2.2.0" defer></script>
+    <script src="core/js/pull_to_refresh.js?v=2.2.0" defer></script>
     <script src="core/js/exportacao.js" defer></script>
     <script src="core/js/app.js" defer></script>
-    <script src="core/js/mobile_native.js?v=2.1.0" defer></script>
+    <script src="core/js/mobile_native.js?v=2.2.0" defer></script>
 
     <!-- Módulos Operacionais -->
     <script src="modules/manutencao/servicos/servicos.js" defer></script>
@@ -400,7 +431,7 @@
     <script src="modules/logistica/comboio_abastecimento/comboio_abastecimento.js" defer></script>
     <script src="modules/logistica/comboio_abastecimento/comboio_formulario.js" defer></script>
     <script src="modules/campo/controle_baterias/controle_baterias.js" defer></script>
-    <script src="modules/gestao_frotas/frotas_leves/frotas_leves_app.js" defer></script>
+    <script src="modules/gestao_frotas/frotas_leves/frotas_leves_app.js?v=2.2.0" defer></script>
     <script src="core/js/apk_updater.js" defer></script>
 </body>
 </html>

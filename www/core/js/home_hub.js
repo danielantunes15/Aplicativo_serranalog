@@ -1,4 +1,4 @@
-// ==================== core/js/home_hub.js (HUB INICIAL DE CAMPO v2.1) ====================
+// ==================== core/js/home_hub.js (HUB INICIAL DE CAMPO v2.2) ====================
 (function () {
     function esc(str) {
         return String(str ?? '')
@@ -83,17 +83,22 @@
             : { epi: 0, comboio: 0, baterias: 0, frotasLeves: 0, total: 0 };
 
         const metaMap = window.APP_META_MODULOS;
-        const acoesRapidas = menusLiberados.map(m => {
-            const meta = metaMap[m.id] || {};
-            return {
-                id: m.id,
-                label: meta.acaoLabel || m.label,
-                icon: meta.acaoIcon || m.icon,
-                cor: meta.cor || '#38bdf8',
-                bg: meta.bg || 'rgba(56,189,248,0.15)',
-                fn: meta.acaoFn || ''
-            };
-        });
+        const acoesRapidas = [
+            { id: 'scanner_360', label: 'Scanner / Placa 360º', icon: 'fas fa-qrcode', cor: '#22d3ee', bg: 'rgba(34,211,238,0.16)', fn: '' },
+            { id: 'pasta_frota', label: 'CRLV & AET', icon: 'fas fa-folder-open', cor: '#60a5fa', bg: 'rgba(96,165,250,0.16)', fn: '' },
+            ...menusLiberados.map(m => {
+                const meta = metaMap[m.id] || {};
+                return {
+                    id: m.id,
+                    label: meta.acaoLabel || m.label,
+                    icon: meta.acaoIcon || m.icon,
+                    cor: meta.cor || '#38bdf8',
+                    bg: meta.bg || 'rgba(56,189,248,0.15)',
+                    fn: meta.acaoFn || ''
+                };
+            }),
+            { id: 'nova_advertencia', label: 'Nova Abordagem', icon: 'fas fa-gavel', cor: '#fbbf24', bg: 'rgba(251,191,36,0.16)', fn: '' }
+        ];
 
         const cardsModulosHtml = menusLiberados.map(m => {
             const meta = metaMap[m.id] || { cor: '#38bdf8', bg: 'rgba(56,189,248,0.15)', desc: m.setor };
@@ -135,28 +140,40 @@
                 <div id="hubSyncBannerSlot"></div>
                 <div id="hubAssinaturasSlot"></div>
 
-                ${acoesRapidas.length > 0 ? `
-                    <div class="hub-section-block">
-                        <div class="hub-section-title">
-                            <i class="fas fa-bolt" style="color:#fbbf24;"></i> Ações Rápidas (1 toque)
-                        </div>
-                        <div class="hub-quick-scroll">
-                            ${acoesRapidas.map(a => `
-                                <button type="button" class="hub-quick-chip" onclick="abrirAcaoRapidaApp('${esc(a.id)}', '${esc(a.fn)}')">
-                                    <span class="hub-quick-ic" style="background:${a.bg}; color:${a.cor};"><i class="${esc(a.icon)}"></i></span>
-                                    <span>${esc(a.label)}</span>
-                                </button>
-                            `).join('')}
-                        </div>
+                <div class="hub-section-block">
+                    <div class="hub-section-title">
+                        <i class="fas fa-bolt" style="color:#fbbf24;"></i> Ações Rápidas (1 toque)
                     </div>
-                ` : ''}
+                    <div class="hub-quick-scroll">
+                        ${acoesRapidas.map(a => `
+                            <button type="button" class="hub-quick-chip" onclick="abrirAcaoRapidaApp('${esc(a.id)}', '${esc(a.fn)}')">
+                                <span class="hub-quick-ic" style="background:${a.bg}; color:${a.cor};"><i class="${esc(a.icon)}"></i></span>
+                                <span>${esc(a.label)}</span>
+                            </button>
+                        `).join('')}
+                    </div>
+                </div>
 
                 <div class="hub-section-block">
                     <div class="hub-section-title">
-                        <i class="fas fa-th-large" style="color:#38bdf8;"></i> Meus Módulos
+                        <i class="fas fa-th-large" style="color:#38bdf8;"></i> Meus Módulos &amp; Consultas
                     </div>
                     <div class="hub-mod-grid">
                         ${cardsModulosHtml}
+                        <button type="button" class="hub-mod-card" onclick="navegarPara('scanner_360', this)">
+                            <div class="hub-mod-icon" style="background:rgba(34,211,238,0.15); color:#22d3ee;">
+                                <i class="fas fa-qrcode"></i>
+                            </div>
+                            <strong class="hub-mod-title">Scanner 360º</strong>
+                            <span class="hub-mod-desc">QR/Placa: O.S., engate e diesel</span>
+                        </button>
+                        <button type="button" class="hub-mod-card" onclick="navegarPara('pasta_frota', this)">
+                            <div class="hub-mod-icon" style="background:rgba(96,165,250,0.15); color:#60a5fa;">
+                                <i class="fas fa-folder-open"></i>
+                            </div>
+                            <strong class="hub-mod-title">Pasta da Frota</strong>
+                            <span class="hub-mod-desc">CRLV &amp; AET p/ uso offline</span>
+                        </button>
                         <button type="button" class="hub-mod-card" onclick="navegarPara('aprovacoes', this)">
                             <span id="hubCardBadgeAprov" class="hub-mod-badge" style="display:none; background:rgba(168,85,247,0.22); border-color:rgba(168,85,247,0.5); color:#e9d5ff;">0</span>
                             <div class="hub-mod-icon" style="background:rgba(168,85,247,0.15); color:#c084fc;">
@@ -164,6 +181,13 @@
                             </div>
                             <strong class="hub-mod-title">Aprovações</strong>
                             <span class="hub-mod-desc">Assinar O.C. e Advertências</span>
+                        </button>
+                        <button type="button" class="hub-mod-card" onclick="navegarPara('nova_advertencia', this)">
+                            <div class="hub-mod-icon" style="background:rgba(245,158,11,0.15); color:#fbbf24;">
+                                <i class="fas fa-gavel"></i>
+                            </div>
+                            <strong class="hub-mod-title">Abordagem RH</strong>
+                            <span class="hub-mod-desc">Lançar e assinar com PIN</span>
                         </button>
                     </div>
                 </div>
@@ -182,7 +206,7 @@
                     <div class="hub-alert-card sync">
                         <div class="hub-alert-text">
                             <strong><i class="fas fa-cloud-upload-alt"></i> ${resumo.total} lançamento(s) aguardando envio</strong>
-                            <span>Salvos com segurança no aparelho. Toque para sincronizar agora.</span>
+                            <span>Salvos com segurança no aparelho. Toque para inspecionar ou enviar.</span>
                         </div>
                         <button type="button" class="hub-alert-btn" onclick="abrirCentralSyncApp()">Sincronizar</button>
                     </div>`;

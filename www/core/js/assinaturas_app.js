@@ -4,6 +4,7 @@
     let filtroTipoAprovAtual = 'TODOS';
     let pinAtualDigitado = '';
     let contextoPinAtivo = null;
+    let callbackSucessoPinExterno = null;
     let fichaAbertaPendencia = null;
 
     function esc(str) {
@@ -291,9 +292,14 @@
                             <i class="fas fa-gavel"></i> Advertências (<span id="aprovCountAdv">0</span>)
                         </button>
                     </div>
-                    <button type="button" class="aprov-refresh-btn" onclick="renderizarTelaAprovacoesApp()" title="Atualizar pendências">
-                        <i class="fas fa-sync-alt"></i>
-                    </button>
+                    <div style="display:flex; gap:6px; flex-shrink:0;">
+                        <button type="button" class="aprov-refresh-btn" style="background:rgba(245,158,11,0.16); border-color:rgba(245,158,11,0.45); color:#fbbf24;" onclick="navegarPara('nova_advertencia', this)" title="Nova Abordagem / Advertência">
+                            <i class="fas fa-gavel"></i>
+                        </button>
+                        <button type="button" class="aprov-refresh-btn" onclick="renderizarTelaAprovacoesApp()" title="Atualizar pendências">
+                            <i class="fas fa-sync-alt"></i>
+                        </button>
+                    </div>
                 </div>
 
                 <div id="listaCardsAprovacoesApp">
@@ -588,6 +594,11 @@
     };
 
     // ==================== TECLADO NUMÉRICO NATIVO DE PIN ====================
+    window.abrirTecladoPinExternoApp = async function (pendObj, onSucesso = null) {
+        callbackSucessoPinExterno = typeof onSucesso === 'function' ? onSucesso : null;
+        await abrirTecladoPinParaPendencia(pendObj);
+    };
+
     async function abrirTecladoPinParaPendencia(p) {
         // Verifica rapidamente se o usuário já possui PIN configurado
         if (window.currentUser && window.currentUser.possui_pin_assinatura === false) {
@@ -726,6 +737,12 @@
             notificar(`Assinado com sucesso! Código: ${cod}`, 'success', 4000);
 
             await window.atualizarBadgePendenciasAssinaturaApp();
+            if (typeof callbackSucessoPinExterno === 'function') {
+                const cb = callbackSucessoPinExterno;
+                callbackSucessoPinExterno = null;
+                cb(data.assinatura || null);
+                return;
+            }
             if (window.__paginaAtualApp === 'aprovacoes') {
                 await window.renderizarTelaAprovacoesApp();
             } else if (window.__paginaAtualApp === 'home' && typeof window.renderizarHomeHubApp === 'function') {
