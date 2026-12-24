@@ -14,16 +14,24 @@ public class MainActivity extends BridgeActivity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        // IMPORTANTE: super.onCreate() DEVE vir antes do EdgeToEdge para o Capacitor
+        // trocar o tema de AppTheme.NoActionBarLaunch para AppTheme.NoActionBar
+        // sem vazar a imagem de splash nem abrir a ActionBar do Android.
+        super.onCreate(savedInstanceState);
+
+        int darkBg = Color.parseColor("#0F172A");
+
         EdgeToEdge.enable(
             this,
-            SystemBarStyle.dark(Color.parseColor("#0F172A")),
-            SystemBarStyle.dark(Color.parseColor("#0F172A"))
+            SystemBarStyle.dark(darkBg),
+            SystemBarStyle.dark(darkBg)
         );
-        super.onCreate(savedInstanceState);
+
+        getWindow().getDecorView().setBackgroundColor(darkBg);
 
         View rootView = findViewById(android.R.id.content);
         if (rootView != null) {
-            rootView.setBackgroundColor(Color.parseColor("#0F172A"));
+            rootView.setBackgroundColor(darkBg);
             ViewCompat.setOnApplyWindowInsetsListener(rootView, (v, windowInsets) -> {
                 Insets bars = windowInsets.getInsets(
                     WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.ime()
@@ -31,6 +39,7 @@ public class MainActivity extends BridgeActivity {
                 v.setPadding(bars.left, bars.top, bars.right, bars.bottom);
                 return WindowInsetsCompat.CONSUMED;
             });
+            ViewCompat.requestApplyInsets(rootView);
         }
     }
 }
